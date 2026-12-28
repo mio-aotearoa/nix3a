@@ -1,17 +1,17 @@
 diff --git a/host/horizon/main.c b/host/horizon/main.c
-index 5b224ae..7c30053 100644
+index 327cdd9..c1ffa08 100644
 --- a/host/horizon/main.c
 +++ b/host/horizon/main.c
-@@ -372,7 +372,7 @@ int main(int argc, char **argv)
+@@ -639,7 +639,7 @@ int main(int argc, char **argv)
  	char mnt[64];
- 	long r = nx2k_mount_root(id, mnt, sizeof(mnt));
+ 	long r = nx2k_mount_root(mnt, sizeof(mnt));
  	if (r < 0) {
--		say("  ext4 not mounted (%ld)", r);
+-		say("  ext4 mount failed (%ld)", r);
 +		say("  root disk not mounted (%ld)", r);
  		goto stop_kernel;
  	}
  	lkl_sys_chroot(mnt);
-@@ -472,8 +472,8 @@ shutdown:
+@@ -784,8 +784,8 @@ shutdown:
  	lkl_sys_umount("/dev", 0);
  	lkl_sys_umount("/sys", 0);
  	lkl_sys_umount("/proc", 0);
@@ -23,10 +23,10 @@ index 5b224ae..7c30053 100644
  	long ro = lkl_sys_mount(NULL, "/", NULL, 32 | 1 /* MS_REMOUNT | MS_RDONLY */, NULL);
  	if (ro)
 diff --git a/kernel/mount.c b/kernel/mount.c
-index 0046299..44609d8 100644
+index b435fb0..e37b603 100644
 --- a/kernel/mount.c
 +++ b/kernel/mount.c
-@@ -43,7 +43,7 @@ static void log_file(const char *path)
+@@ -40,7 +40,7 @@ static void log_file(const char *path)
  	NX2_LOGI(BLK, 11031, "root disk: %s: %s", path, buf);
  }
  
@@ -35,7 +35,7 @@ index 0046299..44609d8 100644
  static void probe_node(const char *node)
  {
  	long fd = lkl_sys_open(node, LKL_O_RDONLY, 0);
-@@ -52,10 +52,14 @@ static void probe_node(const char *node)
+@@ -49,10 +49,14 @@ static void probe_node(const char *node)
  		return;
  	}
  	unsigned char sb[2048];
@@ -51,9 +51,9 @@ index 0046299..44609d8 100644
 +		 n >= 0x43a ? sb[0x439] : 0, n >= 0x43a ? sb[0x438] : 0, btrfs_magic);
  }
  
- static void diagnose(int disk_id, long first, long second)
-@@ -73,13 +77,27 @@ static void diagnose(int disk_id, long first, long second)
- 	probe_node("/kdevtmpfs/vda");
+ static void diagnose(long error)
+@@ -89,19 +93,32 @@ static long unmount_vda(void)
+ 	return r < 0 ? r : -LKL_EBUSY;
  }
  
 +/* The root disk is Btrfs (the sixos image, zstd compressed) or, for disks made
@@ -63,58 +63,51 @@ index 0046299..44609d8 100644
 +	{ "ext4", NULL },
 +};
 +
- long nx2k_mount_root(int disk_id, char *mnt, unsigned mnt_len)
+ long nx2k_mount_root(char *mnt, unsigned mnt_len)
  {
- 	/* NX2_ROOT_VIA_DEVTMPFS=1: the second way only (tests it in the sandbox) */
--	long r = getenv("NX2_ROOT_VIA_DEVTMPFS") ? -LKL_ENXIO
--					       : lkl_mount_dev((unsigned)disk_id, 0, "ext4", 0, NULL, mnt, mnt_len);
--	if (r >= 0)
--		return r;
-+	long r = -LKL_ENXIO;
-+	if (!getenv("NX2_ROOT_VIA_DEVTMPFS")) {
-+		for (unsigned i = 0; i < sizeof(root_fs) / sizeof(root_fs[0]); i++) {
-+			r = lkl_mount_dev((unsigned)disk_id, 0, root_fs[i].type, 0, root_fs[i].options, mnt, mnt_len);
-+			if (r >= 0) {
-+				NX2_LOGI(BLK, 11038, "root disk mounted as %s", root_fs[i].type);
-+				return r;
-+			}
-+			NX2_LOGW(BLK, 11039, "root disk: not %s (%ld)", root_fs[i].type, r);
-+		}
-+	}
- 	NX2_LOGW(BLK, 11035, "root disk: lkl_mount_dev %ld, trying the kernel's own node /dev/vda", r);
- 	/* the kernel's own node for the disk, from devtmpfs */
- 	long s = lkl_sys_mkdir("/kdevtmpfs", 0755);
-@@ -88,11 +106,13 @@ long nx2k_mount_root(int disk_id, char *mnt, unsigned mnt_len)
- 	if (s >= 0 || s == -LKL_EBUSY) {
+ 	int may_grow = 1;
++	unsigned fs = 0;
+ 	long r = lkl_sys_mkdir("/kdevtmpfs", 0755);
+ 	if (r >= 0 || r == -LKL_EEXIST)
+ 		r = lkl_sys_mount("devtmpfs", "/kdevtmpfs", "devtmpfs", 0, NULL);
+ 	if (r >= 0 || r == -LKL_EBUSY) {
  		lkl_sys_mkdir("/mnt", 0700);
  		lkl_sys_mkdir("/mnt/vda", 0700);
--		s = lkl_sys_mount("/kdevtmpfs/vda", "/mnt/vda", "ext4", 0, NULL);
--		if (s >= 0) {
--			snprintf(mnt, mnt_len, "/mnt/vda");
--			NX2_LOGI(BLK, 11036, "root disk mounted from /dev/vda (devtmpfs)");
--			return 0;
-+		for (unsigned i = 0; i < sizeof(root_fs) / sizeof(root_fs[0]); i++) {
-+			s = lkl_sys_mount("/kdevtmpfs/vda", "/mnt/vda", root_fs[i].type, 0, (void *)root_fs[i].options);
-+			if (s >= 0) {
-+				snprintf(mnt, mnt_len, "/mnt/vda");
-+				NX2_LOGI(BLK, 11036, "root disk mounted from /dev/vda (devtmpfs) as %s", root_fs[i].type);
-+				return 0;
-+			}
- 		}
+-		r = lkl_sys_mount(VDA, "/mnt/vda", "ext4", 0, NULL);
++		r = -LKL_ENXIO;
++		for (; fs < sizeof(root_fs) / sizeof(root_fs[0]); fs++) {
++			r = lkl_sys_mount(VDA, "/mnt/vda", root_fs[fs].type, 0, (void *)root_fs[fs].options);
++			if (r >= 0)
++				break;
++		}
+ 		if (r >= 0 && nx2k_disk_grown_by_journal(VDA)) {
+ 			long u = unmount_vda();
+-			long again = lkl_sys_mount(VDA, "/mnt/vda", "ext4", 0, NULL);
++			long again = lkl_sys_mount(VDA, "/mnt/vda", root_fs[fs].type, 0, (void *)root_fs[fs].options);
+ 			if (again != -LKL_EBUSY)   /* EBUSY: it is still mounted there */
+ 				r = again;
+ 			may_grow = u >= 0;
+@@ -113,7 +130,7 @@ long nx2k_mount_root(char *mnt, unsigned mnt_len)
+ 		return r;
  	}
- 	diagnose(disk_id, r, s);
+ 	snprintf(mnt, mnt_len, "/mnt/vda");
+-	NX2_LOGI(BLK, 11036, "root disk mounted from /dev/vda (devtmpfs)");
++	NX2_LOGI(BLK, 11036, "root disk mounted from /dev/vda (devtmpfs) as %s", root_fs[fs].type);
+ 	nx2k_disk_prepare(mnt, VDA, may_grow);
+ 	return 0;
+ }
 diff --git a/kernel/nx2kernel.h b/kernel/nx2kernel.h
-index f8ea965..c216c2e 100644
+index 8433a9a..66e2e14 100644
 --- a/kernel/nx2kernel.h
 +++ b/kernel/nx2kernel.h
-@@ -22,7 +22,7 @@ void nx2k_set_wall_offset(int64_t ns);
-  * kernel's boot), computed from the host counter without a system call. */
- uint64_t nx2k_mono_ns(void);
- void nx2k_stats(uint32_t *kernel_threads, uint32_t *peak);
--/* Mounts the root disk (disk_id from nx2_blk_add) as ext4; mnt receives the
-+/* Mounts the root disk (disk_id from nx2_blk_add) as Btrfs or ext4; mnt receives the
-  * mount point. Falls back to devtmpfs' /dev/vda and logs a diagnosis. */
- long nx2k_mount_root(int disk_id, char *mnt, unsigned mnt_len);
+@@ -29,7 +29,7 @@ void *nx2k_get_task(void);
+ void nx2k_set_task(void *task);
+ /* Returns 1 when another thread is currently waiting on LKL's CPU lock. */
+ int nx2k_cpu_contended(void);
+-/* Mounts the root disk (the kernel's vda, from nx2_blk_add) as ext4; mnt
++/* Mounts the root disk (the kernel's vda, from nx2_blk_add) as Btrfs or ext4; mnt
+  * receives the mount point. Logs a diagnosis if that fails. */
+ long nx2k_mount_root(char *mnt, unsigned mnt_len);
  /* NX2Linux's own guest files (kernel/overlay.c): written below root (the
 diff --git a/kernel/nx2linux.config b/kernel/nx2linux.config
 index 2fd024d..34b3605 100644

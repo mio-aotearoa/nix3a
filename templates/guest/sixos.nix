@@ -123,7 +123,7 @@ nix3a.lib.mkGuest pkgs {
             set -eu
             printf '%s\n' \
               'platform=switch2' \
-              'disk=switch/NX2Linux/disk/root.NNN' \
+              'disk=switch/NX2PC/disk/root.NNN' \
               'default=switch2-sd-card (btrfs compress=zstd:3)' \
               'optional=switch2-sd-card-ext4' \
               > /run/nix3a-switch2

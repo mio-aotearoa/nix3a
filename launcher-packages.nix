@@ -80,7 +80,7 @@ let
   };
 
   # ---- gVisor Everywhere (Android, Windows) ----
-  gvxVendorHash = "sha256-zucuslBOGIwKKTqIi8Y1Y4cfT+D9LbmlCoR85Wr1reg=";
+  gvxVendorHash = "sha256-nxT+RIwuSs6rMt3sSfdpelAdO7M7SPhGUjHS9im4R60=";
   rungvxFor =
     args:
     import ./gvx-rungvx.nix (
@@ -197,10 +197,10 @@ let
       sdCard =
         segments:
         pkgs.runCommand "nx2linux-sd-card" { } ''
-          mkdir -p $out/switch/NX2Linux/disk
-          cp ${nro}/switch/NX2Linux/NX2Linux.nro $out/switch/NX2Linux/
+          mkdir -p $out/switch/NX2PC/disk
+          cp ${nro}/switch/NX2PC/NX2PC.nro $out/switch/NX2PC/
           for seg in ${segments}/root.*; do
-            ln -s "$seg" $out/switch/NX2Linux/disk/
+            ln -s "$seg" $out/switch/NX2PC/disk/
           done
         '';
     in

@@ -4,10 +4,10 @@
   lkl,
   sdk,
 }:
-# NX2Linux's Switch 2 homebrew (NRO), built with devkitA64 and libounce.
+# NX2PC's Switch 2 homebrew (NRO), built with devkitA64 and libounce.
 pkgs.stdenv.mkDerivation {
-  pname = "nx2linux-nro";
-  version = "0.5.1";
+  pname = "nx2pc-nro";
+  version = "0.5.5";
 
   src = source;
   dontConfigure = true;
@@ -41,8 +41,8 @@ pkgs.stdenv.mkDerivation {
 
   installPhase = ''
     runHook preInstall
-    install -Dm644 build/NX2Linux.nro $out/switch/NX2Linux/NX2Linux.nro
-    install -Dm644 build/NX2Linux.elf $out/share/nx2linux/NX2Linux.elf
+    install -Dm644 build/NX2PC.nro $out/switch/NX2PC/NX2PC.nro
+    install -Dm644 build/NX2PC.elf $out/share/nx2pc/NX2PC.elf
     runHook postInstall
   '';
 }

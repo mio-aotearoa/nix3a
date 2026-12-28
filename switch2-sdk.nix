@@ -1,6 +1,6 @@
 { pkgs }:
 let
-  # The two SDK layers used by NX2Linux 0.5.1's installer. This fetches
+  # The two SDK layers used by NX2PC's installer. This fetches
   # just the SDK, without an unpinned container base or a Docker daemon.
   fetchLayer =
     digest:
@@ -35,7 +35,7 @@ let
   };
 in
 pkgs.stdenv.mkDerivation {
-  pname = "nx2linux-switch2-sdk";
+  pname = "nx2pc-switch2-sdk";
   version = "20261127";
 
   dontUnpack = true;

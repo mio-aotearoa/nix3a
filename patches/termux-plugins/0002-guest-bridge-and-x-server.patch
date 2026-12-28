@@ -1,16 +1,3 @@
-diff --git a/lorie/src/main/cpp/recipes/xkbcomp.cmake b/lorie/src/main/cpp/recipes/xkbcomp.cmake
-index a7a2a33..71cd6ad 100644
---- a/lorie/src/main/cpp/recipes/xkbcomp.cmake
-+++ b/lorie/src/main/cpp/recipes/xkbcomp.cmake
-@@ -4,7 +4,7 @@ file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/X11")
- 
- add_custom_command(
-         OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/ks_tables.h"
--        COMMAND "/usr/bin/gcc" "-o" "${CMAKE_CURRENT_BINARY_DIR}/makekeys" "${CMAKE_CURRENT_SOURCE_DIR}/libx11/src/util/makekeys.c" "&&"
-+        COMMAND "cc" "-o" "${CMAKE_CURRENT_BINARY_DIR}/makekeys" "${CMAKE_CURRENT_SOURCE_DIR}/libx11/src/util/makekeys.c" "&&"
-             "${CMAKE_CURRENT_BINARY_DIR}/makekeys" "keysymdef.h" "XF86keysym.h" "Sunkeysym.h" "DECkeysym.h" "HPkeysym.h" ">" "${CMAKE_CURRENT_BINARY_DIR}/ks_tables.h"
-         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/xorgproto/include/X11"
-         COMMENT "Generating source code (ks_tables.h)"
 diff --git a/lorie/src/main/java/com/termux/x11/CmdEntryPoint.java b/lorie/src/main/java/com/termux/x11/CmdEntryPoint.java
 index 8aebb42..31e9692 100644
 --- a/lorie/src/main/java/com/termux/x11/CmdEntryPoint.java

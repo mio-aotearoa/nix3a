@@ -25,9 +25,9 @@
     };
 
     # Upstream sources we patch with `applyPatches` (see sources.nix).
-    # Switch 2 launcher (NX2Linux 0.5.1 Local RC1) and the LKL kernel it pins.
+    # Switch 2 launcher (NX2PC 0.5.5, formerly NX2Linux) and the LKL kernel it pins.
     nx2linux = {
-      url = "github:EreCore/NX2Linux/2ff8c2f97801c059d0a00fa2226ceb0bdc116e3a";
+      url = "github:EreCore/NX2PC/7f26302945a8763e6ae282cb877c74cedbfb809d";
       flake = false;
     };
     # The kernel archives have hit GitHub API rate limits in CI.
@@ -37,17 +37,17 @@
     };
     # Android: Termux's terminal app, and gVisor Everywhere to sandbox the guest.
     termux-app = {
-      url = "github:termux/termux-app/29e2f153cbc2434c7a448b16125cd800889ccf15";
+      url = "github:termux/termux-app/e61a5bec9cb0a4b69476c35d08381a3ab94c6c4d";
       flake = false;
     };
     gvx = {
-      url = "github:gfire-sigs/gvx/391a90bd6990f61388d39a7698927f3f1516ba9b";
+      url = "github:gfire-sigs/gvx/1e186b77fe9e4375ffefc3c534677858f70864b8";
       flake = false;
     };
     # Termux plugins that are merged into the one Android app (sources.nix).
     # Termux:X11 carries the X.Org sources as submodules.
     termux-api = {
-      url = "github:termux/termux-api/7d907a41dc4812a0177c0afa1afe2263c7bd165c";
+      url = "github:termux/termux-api/2264c0bd79668ab493f967f904ac4741b9c8b829";
       flake = false;
     };
     termux-api-package = {
@@ -59,7 +59,7 @@
       flake = false;
     };
     termux-x11 = {
-      url = "git+https://github.com/termux/termux-x11?submodules=1&rev=707567901d8412f68eacef384b918fcb609d7dc8";
+      url = "git+https://github.com/termux/termux-x11?submodules=1&rev=f99edf47294df6de78e7ae663c27aa76a35c590a";
       flake = false;
     };
     # iOS: LinuxRunner (ARM64 userspace interpreter, no kernel) and Kernarium
@@ -92,7 +92,7 @@
       flake = false;
     };
     kernarium = {
-      url = "github:imxieyi/Kernarium/7c5d3382c3bdda81eb94c5da0f95de3b5493b41e";
+      url = "github:imxieyi/Kernarium/4c56c337e5f5ab658e9fe49706e817cba2ffb61d";
       flake = false;
     };
     # Android backend: Nix in the app home without root, userns or proot.

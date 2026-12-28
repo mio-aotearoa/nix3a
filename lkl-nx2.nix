@@ -3,9 +3,9 @@
   lkl,
   nx2linux,
 }:
-# The Linux Kernel Library that NX2Linux embeds in its NRO, built for aarch64
-# with NX2Linux's patches and config fragment (tools/build-lkl.sh upstream).
-# $out/src is the patched tree (NX2Linux compiles parts of tools/lkl from it),
+# The Linux Kernel Library that NX2PC embeds in its NRO, built for aarch64
+# with NX2PC's patches and config fragment (tools/build-lkl.sh upstream).
+# $out/src is the patched tree (NX2PC compiles parts of tools/lkl from it),
 # $out/install holds lib/lkl.o and the headers.
 let
   cross = pkgs.pkgsCross.aarch64-multiplatform.stdenv.cc;

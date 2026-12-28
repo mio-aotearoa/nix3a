@@ -61,7 +61,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: nx2linux-nro
-          path: result-nro/switch/NX2Linux/NX2Linux.nro
+          path: result-nro/switch/NX2PC/NX2PC.nro
           if-no-files-found: error
 
   guest:
@@ -133,7 +133,7 @@ jobs:
         run: |
           set -eu
           mkdir -p release-assets
-          cp -L artifacts/nx2linux-nro/NX2Linux.nro release-assets/NX2Linux.nro
+          cp -L artifacts/nx2linux-nro/NX2PC.nro release-assets/NX2PC.nro
 
           # Per-segment files (logical ~1 GiB each, often sparse). Do not upload
           # a single 4 GiB archive (GitHub's per-asset limit is 2 GiB).
@@ -152,16 +152,16 @@ jobs:
 
           Copy onto a FAT32 SD card root (preserve paths):
 
-            switch/NX2Linux/NX2Linux.nro
-            switch/NX2Linux/disk/root.000
-            switch/NX2Linux/disk/root.001
-            switch/NX2Linux/disk/root.002
-            switch/NX2Linux/disk/root.003
+            switch/NX2PC/NX2PC.nro
+            switch/NX2PC/disk/root.000
+            switch/NX2PC/disk/root.001
+            switch/NX2PC/disk/root.002
+            switch/NX2PC/disk/root.003
 
           Rename the downloaded segments accordingly, e.g.:
 
-            NX2Linux.nro              -> switch/NX2Linux/NX2Linux.nro
-            switch2-btrfs-root.000    -> switch/NX2Linux/disk/root.000
+            NX2PC.nro                 -> switch/NX2PC/NX2PC.nro
+            switch2-btrfs-root.000    -> switch/NX2PC/disk/root.000
             …
 
           Prefer Btrfs (compress=zstd:3). The launcher falls back to ext4.
@@ -170,7 +170,7 @@ jobs:
 
           (
             cd release-assets
-            sha256sum NX2Linux.nro switch2-*-root.* > SHA256SUMS
+            sha256sum NX2PC.nro switch2-*-root.* > SHA256SUMS
           )
           ls -lh release-assets
           df -h /
@@ -195,13 +195,13 @@ jobs:
 
             | Asset | Path on card |
             | --- | --- |
-            | `NX2Linux.nro` | `switch/NX2Linux/NX2Linux.nro` |
-            | `switch2-btrfs-root.NNN` | `switch/NX2Linux/disk/root.NNN` |
+            | `NX2PC.nro` | `switch/NX2PC/NX2PC.nro` |
+            | `switch2-btrfs-root.NNN` | `switch/NX2PC/disk/root.NNN` |
 
             Prefer Btrfs; use `switch2-ext4-root.NNN` if you need the ext4 image.
             See `README-switch2.txt` and `SHA256SUMS`.
           files: |
-            release-assets/NX2Linux.nro
+            release-assets/NX2PC.nro
             release-assets/README-switch2.txt
             release-assets/SHA256SUMS
             release-assets/switch2-btrfs-root.*

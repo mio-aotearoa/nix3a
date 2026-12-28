@@ -97,12 +97,10 @@ in
   # join them. Regenerate patches/termux-plugins against this.
   inherit termux-merged;
 
-  # gvx pins a Go patch release that nixpkgs does not have yet.
-  gvx = pkgs.applyPatches {
-    name = "gvx-source";
-    src = gvx;
-    patches = [ ./patches/gvx/0001-go-1.27.4.patch ];
-  };
+  # gvx needs no patches: nixpkgs has the Go version its go.mod asks for.
+  gvx = pkgs.runCommand "gvx-source" { } ''
+    cp -r ${gvx} $out
+  '';
 
   # iOS, option 1 -- LinuxRunner (ARM64 interpreter, no kernel): can import
   # our compressed Btrfs image through its own Btrfs/zstd reader.

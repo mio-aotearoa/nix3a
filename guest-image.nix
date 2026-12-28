@@ -35,7 +35,7 @@ let
 
     # PID 1 for hosts that boot a kernel and run /sbin/init (Kernarium's UML
     # kernel, LKL-based launchers). Hosts that start /usr/bin/bash directly
-    # (gvx, the NX2Linux launcher) never run it.
+    # (gvx, the NX2PC launcher) never run it.
     install -m 0755 ${guest.init} "$out/usr/bin/init"
   '';
   closure = pkgs.closureInfo { rootPaths = [ tree ]; };
