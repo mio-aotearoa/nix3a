@@ -136,10 +136,10 @@ index 0ad222a..cc31728 100644
 diff --git a/lorie/version.gradle b/lorie/version.gradle
 --- a/lorie/version.gradle
 +++ b/lorie/version.gradle
-@@ -5,8 +5,8 @@
-     // A release build has to be named the same whenever and wherever it is built
-     if ('git log -1 --format=%s'.execute().text.startsWith('chore(release): '))
-         return version
+@@ -5,6 +5,3 @@
+-    // A release build has to be named the same whenever and wherever it is built
+-    if ('git log -1 --format=%s'.execute().text.startsWith('chore(release): '))
+-        return version
 -    def commit = 'git rev-parse --verify --short HEAD'.execute().text.trim()
 -    "${version}-${commit.length() == 1 ? "nongit" : commit}-${(new Date()).format("dd.MM.yy")}"
 +    def commit = System.getenv("CURRENT_COMMIT") ?: "nix"
