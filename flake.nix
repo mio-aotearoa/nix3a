@@ -534,6 +534,7 @@
                 grep -F 'stock Termux (com.termux)' ${wrap.termux}
                 grep -F 'nix-rootless app (n.n3a)' ${wrap.app}
                 grep -F 'homeManagerModules.termuxPackages' ${wrap.termux}
+                grep -F 'Usage: sh $0 [--upgrade|--repair]' ${wrap.termux}
                 grep -F 'termux.services.enable' ${wrap.termux}
 
                 echo "== regression: Termux Bionic LD_PRELOAD =="
@@ -577,10 +578,22 @@
                 ${testTermux} --upgrade | tee termux-up
                 grep -F 'fake-upstream args:--upgrade' termux-up
                 if ${testTermux} --nope; then echo "expected usage failure" >&2; exit 1; fi
+                # Repair restores our files without running the upstream installer.
+                rm -f /tmp/nix3a-rl-termux/n/etc/nix.conf /tmp/nix3a-rl-termux/n/shim-exec /tmp/nix3a-rl-termux/n/sync-shims
+                sed -i '/^# nix3a shimbin/,$d' /tmp/nix3a-rl-termux/n/activate
+                ${testTermux} --repair | tee termux-repair
+                if grep -F 'fake-upstream args' termux-repair; then echo "repair ran upstream installer" >&2; exit 1; fi
+                grep -F 'Repairing nix-rootless for test Termux' termux-repair
+                grep -F 'experimental-features = nix-command flakes' /tmp/nix3a-rl-termux/n/etc/nix.conf
+                grep -F 'shimbin' /tmp/nix3a-rl-termux/n/activate
+                test -x /tmp/nix3a-rl-termux/n/shim-exec
+                test -x /tmp/nix3a-rl-termux/n/sync-shims
 
                 echo "== functional: app wrapper =="
                 mkdir -p /tmp/nix3a-rl-app
                 export HOME=$(mktemp -d)
+                # Repair without an installed tree fails and leaves it alone.
+                if ${testApp} --repair; then echo "expected repair failure" >&2; exit 1; fi
                 LD_PRELOAD="$FAKE_PRELOAD" LD_LIBRARY_PATH="$FAKE_PRELOAD_LIBS" ${testApp} 2>/dev/null | tee app-out
                 grep -F 'home=/tmp/nix3a-rl-app/n' /tmp/nix3a-rl-app/n/bin/probe
                 grep -F 'preload=unset' /tmp/nix3a-rl-app/n/bin/preload

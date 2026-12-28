@@ -28,10 +28,13 @@ let
                 # Termux preloads a Bionic library (libtermux-exec); glibc's loader
                 # would resolve its libc.so against the patched glibc store path.
                 unset LD_PRELOAD
+                mode=install
                 case "$#:$*" in
-                  0:|1:--upgrade) ;;
+                  0:) ;;
+                  1:--upgrade) mode=upgrade ;;
+                  1:--repair) mode=repair ;;
                   *)
-                    echo "Usage: sh $0 [--upgrade]" >&2
+                    echo "Usage: sh $0 [--upgrade|--repair]" >&2
                     echo "Installs nix-rootless for ${label} at ${home}" >&2
                     exit 1
                     ;;
@@ -47,17 +50,26 @@ let
                   echo "NIX_ROOTLESS_HOME is too long for path patching: $NIX_ROOTLESS_HOME" >&2
                   exit 1
                 fi
-                work=$(mktemp -d "''${TMPDIR:-/tmp}/nix3a-rootless.XXXXXXXX")
-                cleanup() { rm -rf "$work"; }
-                trap cleanup EXIT
-                trap 'exit 129' HUP
-                trap 'exit 130' INT
-                trap 'exit 143' TERM
-                # Embedded upstream installer starts immediately after this header.
-                tail -n +@payload-line@ "$0" > "$work/nix-rootless-install.sh"
-                chmod +x "$work/nix-rootless-install.sh"
-                echo "Installing nix-rootless for ${label} → $NIX_ROOTLESS_HOME"
-                sh "$work/nix-rootless-install.sh" "$@"
+                if [ "$mode" = repair ]; then
+                  if [ ! -f "$NIX_ROOTLESS_HOME/activate" ]; then
+                    echo "Nothing to repair: $NIX_ROOTLESS_HOME/activate is missing." >&2
+                    echo "Run without --repair to install." >&2
+                    exit 1
+                  fi
+                  echo "Repairing nix-rootless for ${label} → $NIX_ROOTLESS_HOME"
+                else
+                  work=$(mktemp -d "''${TMPDIR:-/tmp}/nix3a-rootless.XXXXXXXX")
+                  cleanup() { rm -rf "$work"; }
+                  trap cleanup EXIT
+                  trap 'exit 129' HUP
+                  trap 'exit 130' INT
+                  trap 'exit 143' TERM
+                  # Embedded upstream installer starts immediately after this header.
+                  tail -n +@payload-line@ "$0" > "$work/nix-rootless-install.sh"
+                  chmod +x "$work/nix-rootless-install.sh"
+                  echo "Installing nix-rootless for ${label} → $NIX_ROOTLESS_HOME"
+                  sh "$work/nix-rootless-install.sh" "$@"
+                fi
                 # Upstream no longer enables flakes or nix-command by default.
                 conf="$NIX_ROOTLESS_HOME/etc/nix.conf"
                 if [ ! -f "$conf" ]; then

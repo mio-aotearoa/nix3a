@@ -67,6 +67,8 @@ jobs:
 
             # upgrade:
             #   sh nix-rootless-termux-install.sh --upgrade
+            # repair:
+            #   sh nix-rootless-termux-install.sh --repair
 
           Prefix is baked in: /data/data/com.termux/files/n
           (~/.nix-rootless under Termux is too long for path patching.)
@@ -124,6 +126,15 @@ jobs:
             curl -fL -o nix-rootless-termux-install.sh \
               https://github.com/mio-aotearoa/nix3a/releases/download/nightly-rootless-termux/nix-rootless-termux-install.sh &&
               sh nix-rootless-termux-install.sh --upgrade &&
+              . /data/data/com.termux/files/n/activate
+            ```
+
+            ## Repair (stock Termux, arm64)
+
+            ```sh
+            curl -fL -o nix-rootless-termux-install.sh \
+              https://github.com/mio-aotearoa/nix3a/releases/download/nightly-rootless-termux/nix-rootless-termux-install.sh &&
+              sh nix-rootless-termux-install.sh --repair &&
               . /data/data/com.termux/files/n/activate
             ```
 
