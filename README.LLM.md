@@ -81,7 +81,7 @@ Own-app ids (each track is its own APK): **`nix3a.gvx`** (gvx guest), **`n.n3a`*
 | **`android-prefix-termux`** | `/data/data/com.termux/files/nix/store` | rebuild | nix-prefix Bionic on Termux |
 | **`android-prefix-app`** | `/data/data/nix3a.prefix/files/nix/store` | rebuild | nix-prefix Bionic in own APK `nix3a.prefix` (`nix-prefix-apk`) |
 
-Shorthands: `android`, `android-rootless`, `android-prefix`, `prefix` (see Targets table). In the guest, `nix` works after store registration (gvx), after `. …/activate` (rootless), or after the prefixed activate script (prefix). `nix3a-update` rebuilds from `NIX3A_FLAKE` (or `~/.config/nix3a/flake`).
+Shorthands: `android`, `android-rootless`, `android-prefix`, `prefix` (see Targets table). In the guest, `nix` works after store registration (gvx), after `. …/activate` (rootless; the installer writes `etc/nix.conf` with `experimental-features = nix-command flakes`), or after the prefixed activate script (prefix). `nix3a-update` rebuilds from `NIX3A_FLAKE` (or `~/.config/nix3a/flake`).
 
 ### Install rootless Nix in Termux
 

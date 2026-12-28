@@ -110,18 +110,13 @@
       "locked": {
         "lastModified": 1792963579,
         "narHash": "sha256-xc3fDMajMbQUHj3Jm26SB8UhjEYx2bpHNu2DsGw5Lj8=",
-        "ref": "refs/tags/v2.7",
         "rev": "fb79a7663a229c41400256359882261fc23f001a",
-        "shallow": true,
-        "type": "git",
-        "url": "https://codeberg.org/amjoseph/infuse.nix"
+        "type": "tarball",
+        "url": "https://codeberg.org/api/v1/repos/amjoseph/infuse.nix/archive/fb79a7663a229c41400256359882261fc23f001a.tar.gz"
       },
       "original": {
-        "ref": "refs/tags/v2.7",
-        "rev": "fb79a7663a229c41400256359882261fc23f001a",
-        "shallow": true,
-        "type": "git",
-        "url": "https://codeberg.org/amjoseph/infuse.nix"
+        "type": "tarball",
+        "url": "https://codeberg.org/amjoseph/infuse.nix/archive/fb79a7663a229c41400256359882261fc23f001a.tar.gz"
       }
     },
     "kernarium": {
@@ -289,16 +284,16 @@
         "nixpkgs-regression": "nixpkgs-regression"
       },
       "locked": {
-        "lastModified": 1795521293,
-        "narHash": "sha256-s2SNi6sJAu3zH+y+RFOgOE9ZiMazgUCyjqpnA0U8ub8=",
+        "lastModified": 1797769312,
+        "narHash": "sha256-dBuf2VGLzp6pgqL46tAeHD/SPpKTBgiYl9HaPlaH+jw=",
         "ref": "HEAD",
-        "rev": "5a067839f7c15236f8ff5ca718d311260a48632c",
-        "revCount": 23120,
+        "rev": "88d1e003f725268ac7e1f234089c65de3790ad0d",
+        "revCount": 23121,
         "type": "git",
         "url": "https://tangled.org/superkenvery.tngl.sh/nix-rootless"
       },
       "original": {
-        "rev": "5a067839f7c15236f8ff5ca718d311260a48632c",
+        "rev": "88d1e003f725268ac7e1f234089c65de3790ad0d",
         "type": "git",
         "url": "https://tangled.org/superkenvery.tngl.sh/nix-rootless"
       }
@@ -424,17 +419,13 @@
       "locked": {
         "lastModified": 1793030630,
         "narHash": "sha256-BuM6QQodHsayjYANm0ND8eZ9spTy/qWS5KiYac7DCiE=",
-        "ref": "HEAD",
         "rev": "fd7259a6c736e0b21a90be79c89be9a3a093ccf9",
-        "shallow": true,
-        "type": "git",
-        "url": "https://codeberg.org/amjoseph/sixos"
+        "type": "tarball",
+        "url": "https://codeberg.org/api/v1/repos/amjoseph/sixos/archive/fd7259a6c736e0b21a90be79c89be9a3a093ccf9.tar.gz"
       },
       "original": {
-        "rev": "fd7259a6c736e0b21a90be79c89be9a3a093ccf9",
-        "shallow": true,
-        "type": "git",
-        "url": "https://codeberg.org/amjoseph/sixos"
+        "type": "tarball",
+        "url": "https://codeberg.org/amjoseph/sixos/archive/fd7259a6c736e0b21a90be79c89be9a3a093ccf9.tar.gz"
       }
     },
     "termux-api": {

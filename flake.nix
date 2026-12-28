@@ -15,12 +15,15 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # Codeberg inputs are archive tarballs, not git+://: Codeberg's git endpoint
+    # often returns 504 and then CI cannot evaluate at all, while the archive
+    # download works and its narHash lets Nix reuse a cached copy.
     sixos = {
-      url = "git+https://codeberg.org/amjoseph/sixos?rev=fd7259a6c736e0b21a90be79c89be9a3a093ccf9&shallow=1";
+      url = "https://codeberg.org/amjoseph/sixos/archive/fd7259a6c736e0b21a90be79c89be9a3a093ccf9.tar.gz";
       flake = false;
     };
     infuse = {
-      url = "git+https://codeberg.org/amjoseph/infuse.nix?ref=refs/tags/v2.7&rev=fb79a7663a229c41400256359882261fc23f001a&shallow=1";
+      url = "https://codeberg.org/amjoseph/infuse.nix/archive/fb79a7663a229c41400256359882261fc23f001a.tar.gz";
       flake = false;
     };
 
@@ -98,7 +101,7 @@
     # Android backend: Nix in the app home without root, userns or proot.
     # Rootless own-app id n.n3a keeps /data/data/... paths short enough to patch;
     # gvx uses nix3a.gvx and prefix uses nix3a.prefix (separate APKs).
-    nix-rootless.url = "git+https://tangled.org/superkenvery.tngl.sh/nix-rootless?rev=5a067839f7c15236f8ff5ca718d311260a48632c";
+    nix-rootless.url = "git+https://tangled.org/superkenvery.tngl.sh/nix-rootless?rev=88d1e003f725268ac7e1f234089c65de3790ad0d";
     # Prefixed-store tracks that rebuild the world (Bionic Termux + rootless iOS).
     # Not a github: fetch: keep the in-tree copy (see AGENTS.md / applyPatches).
     nix-prefix = {
@@ -566,6 +569,7 @@
                 grep -F 'preload=unset' /tmp/nix3a-rl-termux/n/bin/preload
                 grep -F 'shimbin' /tmp/nix3a-rl-termux/n/activate
                 grep -F 'post-install-ok' termux-out
+                grep -F 'experimental-features = nix-command flakes' /tmp/nix3a-rl-termux/n/etc/nix.conf
                 grep -Fq '/tmp/nix3a-rl-termux/n/activate' "$HOME/.bashrc"
                 # Termux LD_PRELOAD stays set; Nix commands are wrapped instead.
                 test -x /tmp/nix3a-rl-termux/n/shim-exec
@@ -581,6 +585,7 @@
                 grep -F 'home=/tmp/nix3a-rl-app/n' /tmp/nix3a-rl-app/n/bin/probe
                 grep -F 'preload=unset' /tmp/nix3a-rl-app/n/bin/preload
                 grep -F 'shimbin' /tmp/nix3a-rl-app/n/activate
+                grep -F 'experimental-features = nix-command flakes' /tmp/nix3a-rl-app/n/etc/nix.conf
                 test -x /tmp/nix3a-rl-app/n/shim-exec
                 test -x /tmp/nix3a-rl-app/n/sync-shims
                 grep -Fq '/tmp/nix3a-rl-app/n/activate' "$HOME/.bashrc"

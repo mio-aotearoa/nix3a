@@ -58,6 +58,15 @@ let
                 chmod +x "$work/nix-rootless-install.sh"
                 echo "Installing nix-rootless for ${label} → $NIX_ROOTLESS_HOME"
                 sh "$work/nix-rootless-install.sh" "$@"
+                # Upstream no longer enables flakes or nix-command by default.
+                conf="$NIX_ROOTLESS_HOME/etc/nix.conf"
+                if [ ! -f "$conf" ]; then
+                  mkdir -p "$NIX_ROOTLESS_HOME/etc"
+                  cat > "$conf" <<'EOF'
+        # nix3a: enable flakes and the nix command.
+        experimental-features = nix-command flakes
+        EOF
+                fi
                 activate="$NIX_ROOTLESS_HOME/activate"
                 echo "Then: . $activate"
                 # Keep Termux's LD_PRELOAD for Termux commands; wrap Nix commands instead.
