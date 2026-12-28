@@ -52,12 +52,52 @@ let
                 fi
                 if [ "$mode" = repair ]; then
                   if [ ! -f "$NIX_ROOTLESS_HOME/activate" ]; then
-                    echo "Nothing to repair: $NIX_ROOTLESS_HOME/activate is missing." >&2
-                    echo "Run without --repair to install." >&2
-                    exit 1
+                    cert=$(readlink -f "$NIX_ROOTLESS_HOME/var/nix/gcroots/cacert" 2>/dev/null || true)
+                    if [ -x "$NIX_ROOTLESS_HOME/bin/nix-store" ] &&
+                       [ -f "$NIX_ROOTLESS_HOME/var/nix/db/db.sqlite" ] &&
+                       [ -n "$cert" ] && [ -f "$cert/etc/ssl/certs/ca-bundle.crt" ]; then
+                      echo "Restoring $NIX_ROOTLESS_HOME/activate"
+                      cat > "$NIX_ROOTLESS_HOME/activate" <<EOF
+        unset NIX_REMOTE NIX_STORE NIX_STORE_DIR NIX_STATE_DIR NIX_LOG_DIR NIX_ROOTLESS_LINKS
+        export NIX_ROOTLESS=1
+        export NIX_ROOTLESS_HOME='$NIX_ROOTLESS_HOME'
+        export NIX_SSL_CERT_FILE='$cert/etc/ssl/certs/ca-bundle.crt'
+        export PATH='$NIX_ROOTLESS_HOME/bin:$NIX_ROOTLESS_HOME/profiles/default/bin':"\$PATH"
+        EOF
+                    else
+                      echo "Nothing to repair: $NIX_ROOTLESS_HOME is not a complete nix-rootless install." >&2
+                      echo "Run without --repair to install." >&2
+                      exit 1
+                    fi
                   fi
                   echo "Repairing nix-rootless for ${label} → $NIX_ROOTLESS_HOME"
                 else
+                  if [ "$mode" = install ] && [ -e "$NIX_ROOTLESS_HOME" ]; then
+                    if [ -L "$NIX_ROOTLESS_HOME/bin" ] &&
+                       [ -x "$NIX_ROOTLESS_HOME/bin/nix-store" ] &&
+                       [ -f "$NIX_ROOTLESS_HOME/var/nix/db/db.sqlite" ] &&
+                       [ -f "$NIX_ROOTLESS_HOME/var/nix/rootless-links" ] &&
+                       [ -L "$NIX_ROOTLESS_HOME/var/nix/gcroots/engine" ] &&
+                       [ -L "$NIX_ROOTLESS_HOME/var/nix/gcroots/cacert" ]; then
+                      echo "Installation directory already exists: $NIX_ROOTLESS_HOME (use --upgrade)" >&2
+                      exit 1
+                    fi
+                    # Leftovers from an interrupted install block install and
+                    # upgrade. Remove only an empty or nix-rootless-looking tree.
+                    if [ -n "$(ls -A "$NIX_ROOTLESS_HOME" 2>/dev/null)" ] &&
+                       [ ! -e "$NIX_ROOTLESS_HOME/long_store" ] &&
+                       [ ! -e "$NIX_ROOTLESS_HOME/var/nix" ] &&
+                       [ ! -e "$NIX_ROOTLESS_HOME/etc/nix.conf" ] &&
+                       [ ! -e "$NIX_ROOTLESS_HOME/s" ] &&
+                       [ ! -e "$NIX_ROOTLESS_HOME/activate" ]; then
+                      echo "Installation directory is not a nix-rootless install: $NIX_ROOTLESS_HOME" >&2
+                      echo "Remove it and run again." >&2
+                      exit 1
+                    fi
+                    echo "Removing incomplete installation at $NIX_ROOTLESS_HOME"
+                    chmod -R u+w "$NIX_ROOTLESS_HOME" 2>/dev/null || true
+                    rm -rf "$NIX_ROOTLESS_HOME"
+                  fi
                   work=$(mktemp -d "''${TMPDIR:-/tmp}/nix3a-rootless.XXXXXXXX")
                   cleanup() { rm -rf "$work"; }
                   trap cleanup EXIT

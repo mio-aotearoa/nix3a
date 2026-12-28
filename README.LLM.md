@@ -104,8 +104,10 @@ curl -fL -o nix-rootless-termux-install.sh \
   . /data/data/com.termux/files/n/activate
 ```
 
-To repair an existing install (restore `etc/nix.conf`, `activate`, shims and
-the `~/.bashrc` line without reinstalling), run it with `--repair`:
+To repair an existing install (restore `etc/nix.conf`, a missing `activate`,
+shims and the `~/.bashrc` line without reinstalling), run it with `--repair`.
+If an interrupted install left an incomplete `/data/data/com.termux/files/n`,
+the normal install command removes it and installs again.
 
 ```sh
 curl -fL -o nix-rootless-termux-install.sh \

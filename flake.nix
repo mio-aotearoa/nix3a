@@ -489,10 +489,18 @@
               fake = pkgs.writeText "fake-rootless-upstream" ''
                 #!/bin/sh
                 set -eu
-                mkdir -p "''${NIX_ROOTLESS_HOME}/bin"
-                printf '%s\n' "home=''${NIX_ROOTLESS_HOME:-unset}" > "''${NIX_ROOTLESS_HOME}/bin/probe"
-                printf '%s\n' "preload=''${LD_PRELOAD:-unset}" > "''${NIX_ROOTLESS_HOME}/bin/preload"
-                printf '%s\n' 'echo activated' > "''${NIX_ROOTLESS_HOME}/activate"
+                root=$NIX_ROOTLESS_HOME
+                mkdir -p "$root/bin" "$root/var/nix/db" "$root/var/nix/gcroots" \
+                  "$root/long_store/fake-cacert/etc/ssl/certs" "$root/s"
+                printf '%s\n' "home=''${NIX_ROOTLESS_HOME:-unset}" > "$root/bin/probe"
+                printf '%s\n' "preload=''${LD_PRELOAD:-unset}" > "$root/bin/preload"
+                printf '%s\n' 'echo activated' > "$root/activate"
+                printf '#!%s\nexit 0\n' /bin/sh > "$root/bin/nix-store"
+                chmod +x "$root/bin/nix-store"
+                : > "$root/var/nix/db/db.sqlite"
+                printf '%s\n' "$root/s" > "$root/var/nix/rootless-links"
+                printf 'fake cert\n' > "$root/long_store/fake-cacert/etc/ssl/certs/ca-bundle.crt"
+                ln -sfn "$root/long_store/fake-cacert" "$root/var/nix/gcroots/cacert"
                 echo "fake-upstream args:$*"
               '';
               wrap = import ./nix-rootless-android.nix {
@@ -588,13 +596,28 @@
                 grep -F 'shimbin' /tmp/nix3a-rl-termux/n/activate
                 test -x /tmp/nix3a-rl-termux/n/shim-exec
                 test -x /tmp/nix3a-rl-termux/n/sync-shims
+                # Repair restores a missing activate without the upstream installer.
+                rm -f /tmp/nix3a-rl-termux/n/activate
+                ${testTermux} --repair | tee termux-repair-activate
+                if grep -F 'fake-upstream args' termux-repair-activate; then echo "repair ran upstream installer" >&2; exit 1; fi
+                grep -F 'Restoring /tmp/nix3a-rl-termux/n/activate' termux-repair-activate
+                grep -F "export NIX_ROOTLESS_HOME='/tmp/nix3a-rl-termux/n'" /tmp/nix3a-rl-termux/n/activate
+                grep -F "export NIX_SSL_CERT_FILE='/tmp/nix3a-rl-termux/n/long_store/fake-cacert/etc/ssl/certs/ca-bundle.crt'" /tmp/nix3a-rl-termux/n/activate
+                grep -F 'shimbin' /tmp/nix3a-rl-termux/n/activate
+                grep -F 'experimental-features = nix-command flakes' /tmp/nix3a-rl-termux/n/etc/nix.conf
 
                 echo "== functional: app wrapper =="
                 mkdir -p /tmp/nix3a-rl-app
                 export HOME=$(mktemp -d)
-                # Repair without an installed tree fails and leaves it alone.
+                # Leftovers from an interrupted install: repair fails, install
+                # removes them and installs again.
+                mkdir -p /tmp/nix3a-rl-app/n/long_store/stale
+                chmod 555 /tmp/nix3a-rl-app/n/long_store/stale
                 if ${testApp} --repair; then echo "expected repair failure" >&2; exit 1; fi
+                test -d /tmp/nix3a-rl-app/n/long_store/stale
                 LD_PRELOAD="$FAKE_PRELOAD" LD_LIBRARY_PATH="$FAKE_PRELOAD_LIBS" ${testApp} 2>/dev/null | tee app-out
+                grep -F 'Removing incomplete installation at /tmp/nix3a-rl-app/n' app-out
+                test ! -e /tmp/nix3a-rl-app/n/long_store/stale
                 grep -F 'home=/tmp/nix3a-rl-app/n' /tmp/nix3a-rl-app/n/bin/probe
                 grep -F 'preload=unset' /tmp/nix3a-rl-app/n/bin/preload
                 grep -F 'shimbin' /tmp/nix3a-rl-app/n/activate

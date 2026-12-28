@@ -67,8 +67,10 @@ jobs:
 
             # upgrade:
             #   sh nix-rootless-termux-install.sh --upgrade
-            # repair:
+            # repair (also rebuilds a missing activate):
             #   sh nix-rootless-termux-install.sh --repair
+            # An interrupted install leaves an incomplete n; the normal
+            # install command removes it and installs again.
 
           Prefix is baked in: /data/data/com.termux/files/n
           (~/.nix-rootless under Termux is too long for path patching.)
