@@ -291,15 +291,15 @@ in
         )
         (
           let
-            upstreamInstaller = inputs.nix-rootless.packages.aarch64-linux.rootless-installer;
+            upstreamBundle = inputs.nix-rootless.packages.aarch64-linux.rootless-bundle;
             androidRootless = import ./nix-rootless-android.nix {
-              inherit pkgs upstreamInstaller;
+              inherit pkgs upstreamBundle;
             };
           in
           {
             # Raw upstream self-extracting installer (set NIX_ROOTLESS_HOME yourself).
             # Path-patches /nix/store → <prefix>/s/…; <prefix>/s/<id> ≤ 43 chars.
-            nix-rootless-installer = upstreamInstaller;
+            nix-rootless-installer = inputs.nix-rootless.packages.aarch64-linux.rootless-installer;
             nix-rootless-bundle = inputs.nix-rootless.packages.aarch64-linux.rootless-bundle;
           }
           // lib.optionalAttrs (want "android-rootless-termux") {

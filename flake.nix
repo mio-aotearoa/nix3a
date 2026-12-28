@@ -486,7 +486,9 @@
           # Baked NIX_ROOTLESS_HOME + run wrappers against a fake upstream.
           rootless-installers =
             let
-              fake = pkgs.writeText "fake-rootless-upstream" ''
+              fakeBundle = pkgs.runCommand "fake-rootless-bundle" { } ''
+                mkdir -p $out/store
+                cat > $out/install <<'INSTALL'
                 #!/bin/sh
                 set -eu
                 root=$NIX_ROOTLESS_HOME
@@ -502,10 +504,16 @@
                 printf 'fake cert\n' > "$root/long_store/fake-cacert/etc/ssl/certs/ca-bundle.crt"
                 ln -sfn "$root/long_store/fake-cacert" "$root/var/nix/gcroots/cacert"
                 echo "fake-upstream args:$*"
+                INSTALL
+                chmod +x $out/install
+                printf '#!/bin/sh\nexit 0\n' > $out/bootstrap
+                chmod +x $out/bootstrap
+                : > $out/registration
+                : > $out/store-paths
               '';
               wrap = import ./nix-rootless-android.nix {
                 inherit pkgs;
-                upstreamInstaller = fake;
+                upstreamBundle = fakeBundle;
               };
               # Sandbox-safe paths (short enough for the path-patch budget).
               testTermux = wrap.mkInstaller {
@@ -533,6 +541,8 @@
                   pkgs.python3
                   pkgs.stdenv.cc
                   pkgs.patchelf
+                  pkgs.gnutar
+                  pkgs.gzip
                 ];
               }
               ''
@@ -575,7 +585,7 @@
                 export HOME=$(mktemp -d)
                 LD_PRELOAD="$FAKE_PRELOAD" LD_LIBRARY_PATH="$FAKE_PRELOAD_LIBS" ${testTermux} 2>/dev/null | tee termux-out
                 grep -F 'home=/tmp/nix3a-rl-termux/n' /tmp/nix3a-rl-termux/n/bin/probe
-                grep -F 'preload=unset' /tmp/nix3a-rl-termux/n/bin/preload
+                grep -F 'preload=' /tmp/nix3a-rl-termux/n/bin/preload
                 grep -F 'shimbin' /tmp/nix3a-rl-termux/n/activate
                 grep -F 'post-install-ok' termux-out
                 grep -F 'experimental-features = nix-command flakes' /tmp/nix3a-rl-termux/n/etc/nix.conf
@@ -619,7 +629,7 @@
                 grep -F 'Removing incomplete installation at /tmp/nix3a-rl-app/n' app-out
                 test ! -e /tmp/nix3a-rl-app/n/long_store/stale
                 grep -F 'home=/tmp/nix3a-rl-app/n' /tmp/nix3a-rl-app/n/bin/probe
-                grep -F 'preload=unset' /tmp/nix3a-rl-app/n/bin/preload
+                grep -F 'preload=' /tmp/nix3a-rl-app/n/bin/preload
                 grep -F 'shimbin' /tmp/nix3a-rl-app/n/activate
                 grep -F 'experimental-features = nix-command flakes' /tmp/nix3a-rl-app/n/etc/nix.conf
                 test -x /tmp/nix3a-rl-app/n/shim-exec
@@ -627,27 +637,32 @@
                 grep -Fq '/tmp/nix3a-rl-app/n/activate' "$HOME/.bashrc"
 
                 echo "== release installers: payload offset =="
-                # Second #!/bin/sh must be the embedded upstream installer.
-                python3 - <<'PY'
-                from pathlib import Path
-                for label, path in [
-                    ("termux", Path("${wrap.termux}")),
-                    ("app", Path("${wrap.app}")),
-                ]:
-                    data = path.read_bytes()
-                    first = data.find(b"#!/bin/sh")
-                    tail_marker = data.find(b"tail -n +")
-                    assert tail_marker > first, label
-                    second = data.rfind(b"#!/bin/sh")
-                    assert second > tail_marker, label
-                    header_lines = data[:second].count(b"\n")
-                    # tail -n +N uses 1-based line numbers; payload starts at header_lines+1.
-                    import re
-                    m = re.search(rb"tail -n \+(\d+)", data[:second])
-                    assert m, label
-                    assert int(m.group(1)) == header_lines + 1, (label, m.group(1), header_lines)
-                    print(f"  {label}: payload_line={int(m.group(1))} ok")
+                # The header embeds a tail offset pointing at the tarball payload.
+                for label in termux app; do
+                  case $label in termux) path=${wrap.termux};; app) path=${wrap.app};; esac
+                  python3 - "$path" <<'PY'
+                import re, sys
+                data = open(sys.argv[1], "rb").read()
+                m = re.search(rb"tail -n \+(\d+)", data)
+                assert m, "no tail marker"
+                n = int(m.group(1))
+                # payload must be a valid gzip tarball
+                import gzip, io
+                header_lines = data[:m.start()].count(b"\n") + 1
+                # find payload start
+                lines = data.split(b"\n")
+                payload = b"\n".join(lines[n - 1:])
+                # strip a trailing newline added by split if present
+                gz = gzip.GzipFile(fileobj=io.BytesIO(payload))
+                gz.read(1)
+                print(f"  payload_line={n} ok")
                 PY
+                # Verify it actually extracts.
+                rm -rf "payload-$label" && mkdir "payload-$label"
+                tail -n +"$(python3 -c "import re,sys;print(re.search(rb'tail -n \\+(\\d+)',open('$path','rb').read()).group(1).decode())")" "$path" | tar -xz -C "payload-$label"
+                test -f "payload-$label/install"
+                test -f "payload-$label/sigsys.so"
+                done
 
                 touch "$out"
               '';

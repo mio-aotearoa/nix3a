@@ -1,13 +1,51 @@
 {
   pkgs,
-  # Upstream self-extracting aarch64 installer from the nix-rootless flake.
-  upstreamInstaller,
+  # Upstream bundle directory from the nix-rootless flake (extracted tree).
+  upstreamBundle,
 }:
-# Thin Android wrappers around nix-rootless's self-extracting installer.
+# Thin Android wrappers around nix-rootless's bundle.
 # Upstream defaults to $HOME/.nix-rootless, which is too long under Termux
 # (…/files/home/.nix-rootless = 46; <prefix>/s/<id> must fit in 43 chars).
 # Each wrapper bakes a short NIX_ROOTLESS_HOME and ships as one script.
 let
+  # Freestanding SIGSYS shim, loaded into glibc processes on Android.
+  sigsys =
+    pkgs.runCommand "nix-rootless-sigsys"
+      {
+        nativeBuildInputs = [ pkgs.stdenv.cc ];
+      }
+      ''
+        $CC -shared -fPIC -nostdlib -o $out ${./nix-rootless-sigsys.c}
+      '';
+
+  # Patched copy of the upstream bundle: glibc startup syscall sites are
+  # patched and the shim is dropped into the bundle root so that the
+  # installer can run upstream `install` with LD_PRELOAD=$work/sigsys.so.
+  patchedBundle =
+    pkgs.runCommand "nix-rootless-patched-bundle"
+      {
+        nativeBuildInputs = [
+          pkgs.python3
+        ];
+      }
+      ''
+        cp -r ${upstreamBundle} $out
+        chmod -R u+w $out
+        python3 ${./nix-rootless-glibc.py} $out
+        cp ${sigsys} $out/sigsys.so
+        chmod 755 $out/sigsys.so
+      '';
+
+  # Tarball embedded in the wrapper (extracted at runtime).
+  bundleTarball =
+    pkgs.runCommand "nix-rootless-patched-bundle.tar.gz"
+      {
+        nativeBuildInputs = [ pkgs.gnutar ];
+      }
+      ''
+        tar -czf $out -C ${patchedBundle} .
+      '';
+
   mkInstaller =
     {
       pname,
@@ -99,16 +137,23 @@ let
                     rm -rf "$NIX_ROOTLESS_HOME"
                   fi
                   work=$(mktemp -d "''${TMPDIR:-/tmp}/nix3a-rootless.XXXXXXXX")
-                  cleanup() { rm -rf "$work"; }
+                  cleanup() { chmod -R u+w "$work" 2>/dev/null || true; rm -rf "$work"; }
                   trap cleanup EXIT
                   trap 'exit 129' HUP
                   trap 'exit 130' INT
                   trap 'exit 143' TERM
-                  # Embedded upstream installer starts immediately after this header.
-                  tail -n +@payload-line@ "$0" > "$work/nix-rootless-install.sh"
-                  chmod +x "$work/nix-rootless-install.sh"
+                  # Embedded patched upstream bundle.
+                  tail -n +@payload-line@ "$0" | tar -xz -C "$work"
                   echo "Installing nix-rootless for ${label} → $NIX_ROOTLESS_HOME"
-                  sh "$work/nix-rootless-install.sh" "$@"
+                  if [ -f "$work/sigsys.so" ]; then
+                    LD_PRELOAD="$work/sigsys.so" "$work/install" "$@"
+                  else
+                    "$work/install" "$@"
+                  fi
+                  # Sync the shim into the installation.
+                  if [ -f "$work/sigsys.so" ]; then
+                    cp -f "$work/sigsys.so" "$NIX_ROOTLESS_HOME/sigsys.so"
+                  fi
                 fi
                 # Upstream no longer enables flakes or nix-command by default.
                 conf="$NIX_ROOTLESS_HOME/etc/nix.conf"
@@ -141,12 +186,12 @@ let
         if [ "$name" = "nix" ]; then
           "$home/sync-shims" >/dev/null 2>&1 || true
           rc=0
-          "$real" "$@" || rc=$?
+          LD_PRELOAD="$home/sigsys.so" "$real" "$@" || rc=$?
           "$home/sync-shims" >/dev/null 2>&1 || true
           exit "$rc"
         fi
         unset LD_PRELOAD
-        exec "$real" "$@"
+        LD_PRELOAD="$home/sigsys.so" exec "$real" "$@"
         EOF
                   chmod +x "$NIX_ROOTLESS_HOME/shim-exec"
                   cat > "$NIX_ROOTLESS_HOME/sync-shims" <<'EOF'
@@ -188,7 +233,7 @@ let
     pkgs.runCommand pname { } ''
       payload_line=$(($(wc -l < ${header}) + 1))
       substitute ${header} "$out" --subst-var-by payload-line "$payload_line"
-      cat ${upstreamInstaller} >> "$out"
+      cat ${bundleTarball} >> "$out"
       chmod +x "$out"
     '';
 
