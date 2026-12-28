@@ -47,6 +47,7 @@
           Host: nix build 'path:.#nix-rootless-termux-installer'
           Release: GitHub nightly-rootless-termux (install script + SHA256SUMS)
           On device: sh nix-rootless-termux-install.sh
+          Upgrade: sh nix-rootless-termux-install.sh --upgrade
           Then: . /data/data/com.termux/files/n/activate
             (installer also appends that line to ~/.bashrc when possible)
           Prefix is baked in (/data/data/com.termux/files/n); ~/.nix-rootless
