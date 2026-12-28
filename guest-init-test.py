@@ -108,8 +108,8 @@ try:
     check("login shell with a controlling tty", "TTY=/dev/" in out, out)
 
     # bwrap is PID 1 of its namespace; init is the shell's parent. The
-    # handler stops the guest services first (up to 10s each for s6 shutdown
-    # and the lock wait), so allow more than the 10s it can take.
+    # handler stops the guest services first; the s6 shutdown wait and the
+    # lock wait can take many seconds, so allow more than 10s.
     send("kill -TERM $PPID 2>&1; echo sent\n")
     out = read(60, until="sysrq-trigger")
     check(
