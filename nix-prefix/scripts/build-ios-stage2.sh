@@ -128,16 +128,18 @@ esac
 command -v nix >/dev/null 2>&1 || die "nix is not available"
 command -v nix-instantiate >/dev/null 2>&1 || die "nix-instantiate is not available"
 
-NIXPKGS_PATH="$(
-  cd "$NIX_PREFIX_DIR"
-  nix --extra-experimental-features 'nix-command flakes' eval --raw --impure \
-    --expr '(builtins.getFlake (toString ./.)).inputs.nixpkgs.outPath'
-)"
-[ -n "$NIXPKGS_PATH" ] || die "could not resolve the locked nixpkgs path"
-if [ ! -d "$NIXPKGS_PATH" ]; then
-  # Force Nix to materialize lazy flake inputs before using the path.
-  (cd "$NIX_PREFIX_DIR" && nix --extra-experimental-features 'nix-command flakes' eval --raw --impure \
-    --expr "let f = builtins.getFlake (toString ./.); in f.inputs.nixpkgs.legacyPackages.${HOST_SYSTEM}.hello.name" >/dev/null)
+if [ -z "${NIXPKGS_PATH:-}" ]; then
+  NIXPKGS_PATH="$(
+    cd "$NIX_PREFIX_DIR"
+    nix --extra-experimental-features 'nix-command flakes' eval --raw --impure \
+      --expr '(builtins.getFlake (toString ./.)).inputs.nixpkgs.outPath'
+  )"
+  [ -n "$NIXPKGS_PATH" ] || die "could not resolve the locked nixpkgs path"
+  if [ ! -d "$NIXPKGS_PATH" ]; then
+    # Force Nix to materialize lazy flake inputs before using the path.
+    (cd "$NIX_PREFIX_DIR" && nix --extra-experimental-features 'nix-command flakes' eval --raw --impure \
+      --expr "let f = builtins.getFlake (toString ./.); in f.inputs.nixpkgs.legacyPackages.${HOST_SYSTEM}.hello.name" >/dev/null)
+  fi
 fi
 [ -d "$NIXPKGS_PATH" ] || die "nixpkgs source not found: $NIXPKGS_PATH"
 

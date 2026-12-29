@@ -25,10 +25,11 @@
   nixPrefix ? "${jbPrefix}/nix",
 }:
 
-# Host must be an Apple Silicon Mac; device target is iOS Darwin (see iosPkgs).
+# Host can be an Apple Silicon Mac or an aarch64 Linux builder; device target is iOS Darwin (see iosPkgs).
 assert
   pkgs.stdenv.hostPlatform.system == "aarch64-darwin"
-  || throw "ios/bootstrap.nix must be built on aarch64-darwin (Apple Silicon Mac)";
+  || pkgs.stdenv.hostPlatform.system == "aarch64-linux"
+  || throw "ios/bootstrap.nix must be built on aarch64-darwin or aarch64-linux";
 
 with pkgs;
 
