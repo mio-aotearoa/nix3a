@@ -69,6 +69,11 @@
           isLinux = pkgs.stdenv.hostPlatform.isLinux;
           termuxBootstrap = import ./bootstrap.nix { inherit pkgs; };
           iosToolkit = import ./ios/toolkit.nix { inherit pkgs; };
+          iosSdkFromEnv =
+            let
+              sdk = builtins.getEnv "NIX_IOS_SDK_STORE_PATH";
+            in
+            if sdk == "" then null else sdk;
           bionicAarch64Pkgs = platforms.mkTermuxPkgs {
             nixpkgs = nixpkgs.outPath;
             localSystem = system;
@@ -81,11 +86,22 @@
         }
         // lib.optionalAttrs (system == "aarch64-darwin") (
           let
-            iosBootstrap = import ./ios/bootstrap.nix { inherit pkgs; };
+            iosBootstrap = import ./ios/bootstrap.nix {
+              inherit pkgs;
+              nixpkgs = nixpkgs.outPath;
+              iosSdk = iosSdkFromEnv;
+            };
           in
           {
-            # Rootless iOS bootstrap research outputs; host is Apple Silicon macOS.
+            # Rootless iOS bootstrap output; host is Apple Silicon macOS.
+            # ios-nix-stage1 is the host Stage-1 driver with /var/jb/nix paths.
             ios-nix-stage1 = iosBootstrap.nixStage1;
+          }
+          # The prefixed iOS outputs need NIX_IOS_SDK_STORE_PATH from
+          # ios/import-sdk.sh (build with `nix build --impure` and a
+          # prefixed --store).
+          // lib.optionalAttrs (iosSdkFromEnv != null) {
+            ios-nix-boot = iosBootstrap.nixBootIos;
             ios-installer = iosBootstrap.installer;
           }
         )

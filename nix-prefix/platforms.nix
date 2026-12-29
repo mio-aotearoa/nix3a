@@ -123,4 +123,149 @@ rec {
       config = effectiveConfig;
       crossSystem = targetSystem;
     };
+
+  # Target system for rootless iOS (/var/jb/nix) cross builds.
+  # nixpkgs' lib.systems.examples.iphone64 has no uname.system (the uname
+  # table lacks ios), which breaks packages such as tcl that read it.
+  mkIosTargetSystem =
+    { }:
+    lib.systems.examples.iphone64
+    // {
+      uname = {
+        system = "Darwin";
+        processor = "arm64";
+        release = null;
+      };
+    };
+
+  # Instantiate an iOS cross package set (target arm64-apple-ios).
+  # iosSdk is the store path of the imported iPhoneOS SDK. The host Nix
+  # sandbox cannot read /Applications/Xcode.app, so import it first:
+  #   ./ios/import-sdk.sh  (or nix store add .../iPhoneOS.sdk)
+  mkIosPkgs =
+    {
+      nixpkgs,
+      localSystem ? builtins.currentSystem,
+      iosSdk,
+      iosMinVersion ? "15.0",
+      overlays ? [ ],
+      config ? { },
+    }:
+    let
+      targetSystem = mkIosTargetSystem { };
+      realSdk = builtins.storePath iosSdk;
+      base = import nixpkgs {
+        system = localSystem;
+        crossSystem = targetSystem;
+        config.allowUnfree = true;
+      };
+      fakeXcode = base.runCommand "Xcode-iPhoneOS.app" { } ''
+        mkdir -p $out/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs
+        ln -s ${realSdk} $out/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS.sdk
+      '';
+      # Use the full platform path so clang detects the iPhoneOS sysroot.
+      sdk = "${fakeXcode}/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS.sdk";
+      iosOverlay =
+        final: prev:
+        let
+          fixBash =
+            drv:
+            drv.overrideAttrs (old: {
+              preConfigure = (old.preConfigure or "") + ''
+                # iPhoneOS SDK does not declare getentropy; disable its detection.
+                export ac_cv_func_getentropy=no
+              '';
+              configureFlags = (old.configureFlags or [ ]) ++ [ "ac_cv_func_getentropy=no" ];
+              postPatch = (old.postPatch or "") + ''
+                # autoconf only links the symbol and misses the missing declaration.
+                substituteInPlace lib/sh/random.c --replace-fail "#if HAVE_GETENTROPY" "#if 0"
+              '';
+              env = (old.env or { }) // {
+                # Bash's own fallback strchrnul is used; allow the SDK warning.
+                NIX_CFLAGS_COMPILE = (old.env.NIX_CFLAGS_COMPILE or "") + " -Wno-error=unguarded-availability-new";
+              };
+            });
+        in
+        {
+          # Only replace the iOS SDK provider. Host build tools keep the default
+          # Darwin xcode/apple-sdk hashes and hit the binary cache.
+          darwin = prev.darwin.overrideScope (
+            dfinal: dprev: {
+              iosSdkPkgs = dprev.iosSdkPkgs.override {
+                xcode = fakeXcode;
+              };
+            }
+          );
+        }
+        # Apply remaining iOS fixes only to the target package set.
+        // lib.optionalAttrs (prev.stdenv.hostPlatform.isiOS or false) {
+          # bdwgc configure.ac only recognizes *-*-ios* as Darwin when patched.
+          boehmgc = prev.boehmgc.overrideAttrs (old: {
+            postPatch = (old.postPatch or "") + ''
+              substituteInPlace configure.ac --replace '*-*-darwin*' '*-*-darwin* | *-*-ios*'
+            '';
+          });
+          # sljit's iOS Apple JIT path does not define SLJIT_UPDATE_WX_FLAGS.
+          pcre2 = prev.pcre2.overrideAttrs (old: {
+            configureFlags = map (f: if f == "--enable-jit=auto" then "--enable-jit=no" else f) (
+              old.configureFlags or [ ]
+            );
+          });
+          bash = fixBash prev.bash;
+          # Nix uses bashNonInteractive for its build/runtime shell.
+          bashNonInteractive = fixBash prev.bashNonInteractive;
+          # useiOSPrebuilt sets ncurses to null, but the SDK has no curses
+          # headers. Build ncurses for iOS so readline and bash can use it.
+          ncurses =
+            (prev.callPackage "${nixpkgs}/pkgs/development/libraries/ncurses" { enableStatic = true; })
+            .overrideAttrs
+              (old: {
+                postPatch = (old.postPatch or "") + ''
+                  substituteInPlace ncurses/tinfo/lib_baudrate.c --replace-fail "defined(__APPLE__)" "0"
+                  # iOS marks system() unavailable; these test/prog uses are optional.
+                  substituteInPlace progs/reset_cmd.c --replace-fail "system(init_prog)" "-1"
+                  substituteInPlace test/filter.c --replace-fail "IGNORE_RC(system(buffer));" "IGNORE_RC(-1);"
+                  substituteInPlace test/redraw.c --replace-fail 'IGNORE_RC(system("date"));' "IGNORE_RC(-1);"
+                  substituteInPlace test/ncurses.c --replace-fail 'system("cmd.exe");' "(void)0;" --replace-fail 'IGNORE_RC(system("sh"));' "IGNORE_RC(-1);"
+                '';
+              });
+        };
+      effectiveConfig = {
+        allowUnfree = true;
+        replaceCrossStdenv =
+          { buildPackages, baseStdenv }:
+          let
+            bintools = baseStdenv.cc.bintools;
+            # clang looks for `ld` in -B paths. Point it at the iOS cctools ld.
+            ldBin = buildPackages.runCommand "ios-ld-bin" { } ''
+              mkdir -p $out/bin
+              ln -s ${bintools}/bin/arm64-apple-ios-ld $out/bin/ld
+            '';
+            iosClang = buildPackages.wrapCCWith {
+              cc = baseStdenv.cc.cc;
+              inherit bintools;
+              libc = baseStdenv.cc.libc;
+              extraPackages = [ "${sdk}/System" ];
+              extraBuildCommands = ''
+                echo "-B${ldBin}/bin" >> $out/nix-support/cc-cflags
+                echo "-isysroot ${sdk}" >> $out/nix-support/cc-cflags
+                echo "-miphoneos-version-min=${iosMinVersion}" >> $out/nix-support/cc-cflags
+                echo "-Werror=unguarded-availability-new" >> $out/nix-support/cc-cflags
+                echo "-isystem ${sdk}/usr/include/c++/v1" >> $out/nix-support/cc-cflags
+              '';
+            };
+          in
+          baseStdenv.override {
+            cc = iosClang;
+            extraBuildInputs = [ ];
+          };
+      }
+      // config;
+    in
+    import nixpkgs {
+      system = localSystem;
+      crossSystem = targetSystem;
+      config = effectiveConfig;
+      overlays = [ iosOverlay ] ++ overlays;
+    };
 }
