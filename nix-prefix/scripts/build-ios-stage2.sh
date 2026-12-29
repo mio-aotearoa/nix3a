@@ -128,6 +128,11 @@ esac
 command -v nix >/dev/null 2>&1 || die "nix is not available"
 command -v nix-instantiate >/dev/null 2>&1 || die "nix-instantiate is not available"
 
+ALLOW_UNSUPPORTED=false
+case "$HOST_SYSTEM" in
+  *-linux) ALLOW_UNSUPPORTED=true ;;
+esac
+
 if [ -z "${NIXPKGS_PATH:-}" ]; then
   NIXPKGS_PATH="$(
     cd "$NIX_PREFIX_DIR"
@@ -185,6 +190,7 @@ BUILD_EXPR="let
   pkgs = import \"${NIXPKGS_PATH}\" {
     system = \"${HOST_SYSTEM}\";
     config.allowUnfree = true;
+    config.allowUnsupportedSystem = ${ALLOW_UNSUPPORTED};
   };
   b = import \"${NIX_PREFIX_DIR}/ios/bootstrap.nix\" {
     inherit pkgs;

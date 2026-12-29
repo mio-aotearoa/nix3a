@@ -226,6 +226,15 @@
             type = "app";
             program = "${dockerTest}/bin/termux-packages-docker-test";
           };
+
+          # Boot an Alpine aarch64 VM and build the exact /var/jb/store payload.
+          ios-vm-build = {
+            type = "app";
+            program = "${pkgs.writeShellScript "ios-vm-build" ''
+              export NIX_IOS_PREFIX_DIR="${self}"
+              exec ${pkgs.bash}/bin/bash ${./scripts/build-ios-vm.sh} "$@"
+            ''}";
+          };
         }
       );
 

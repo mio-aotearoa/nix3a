@@ -232,9 +232,9 @@ rec {
         };
       effectiveConfig = {
         allowUnfree = true;
-        # Linux hosts can cross-build iOS packages, even where Darwin meta
-        # marks packages as unsupported on the Linux build host.
-        allowUnsupportedSystem = base.stdenv.hostPlatform.isLinux;
+        # Linux build hosts can cross-build iOS packages, even where Darwin
+        # meta marks packages as unsupported on the Linux build host.
+        allowUnsupportedSystem = base.stdenv.buildPlatform.isLinux;
         replaceCrossStdenv =
           { buildPackages, baseStdenv }:
           let
