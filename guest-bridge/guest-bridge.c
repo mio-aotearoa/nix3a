@@ -421,6 +421,8 @@ static int run_x11(int argc, char **argv)
 
 int main(int argc, char **argv)
 {
+    /* A closed app connection must fail the write, not kill the process. */
+    signal(SIGPIPE, SIG_IGN);
     char *self = strdup(argv[0]);
     const char *name = basename(self);
     if (!strcmp(name, "am")) {

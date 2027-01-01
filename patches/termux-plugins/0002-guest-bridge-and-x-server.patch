@@ -159,7 +159,7 @@ index 0000000..5ea915d
 +            socket.setSoTimeout(10000);
 +            String[] header = readLine(in).split(" ");
 +            socket.setSoTimeout(0);
-+            if (header.length < 3 || !MAGIC.equals(header[0]) || !constantTimeEquals(token, header[1])) {
++            if (header.length < 4 || !MAGIC.equals(header[0]) || !constantTimeEquals(token, header[1])) {
 +                reply(out, "ERR bad request");
 +                return;
 +            }

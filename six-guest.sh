@@ -18,8 +18,7 @@ case ${1:-} in
   *) printf '%s\n' 'usage: six-guest {start|stop|status}' >&2; exit 2 ;;
 esac
 
-(umask 077; mkdir -p "$run")
-if [[ ! -w $run ]]; then
+if ! (umask 077; mkdir -p "$run") 2>/dev/null || [[ ! -w $run ]]; then
   printf 'six-guest: no access to %s; the services belong to root, run this as root\n' "$run" >&2
   exit 1
 fi
