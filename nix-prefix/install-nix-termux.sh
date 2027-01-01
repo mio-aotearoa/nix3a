@@ -114,8 +114,8 @@ else
         die "Failed to fetch release information from GitHub API"
     fi
 
-    RELEASE_TAG=$(grep -o '"tag_name": *"[^"]*"' "$RELEASE_JSON" | head -1 | sed 's/"tag_name": *"\([^"]*\)"/\1/')
-    DOWNLOAD_URL=$(grep -o '"browser_download_url": *"[^"]*nix-termux-'"${ARCH}"'[^"]*\.tar\.gz"' "$RELEASE_JSON" | head -1 | sed 's/"browser_download_url": *"\([^"]*\)"/\1/' || true)
+    RELEASE_TAG=$(sed -n '/"tag_name": *"/{s/.*"tag_name": *"\([^"]*\)".*/\1/p;q;}' "$RELEASE_JSON")
+    DOWNLOAD_URL=$(sed -n '/"browser_download_url": *"[^"]*nix-termux-'"${ARCH}"'[^"]*\.tar\.gz"/{s/.*"browser_download_url": *"\([^"]*\)".*/\1/p;q;}' "$RELEASE_JSON")
     rm -f "$RELEASE_JSON"
 
     if [ -z "$RELEASE_TAG" ] || [ -z "$DOWNLOAD_URL" ]; then

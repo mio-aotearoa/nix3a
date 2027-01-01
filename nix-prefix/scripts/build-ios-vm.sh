@@ -341,9 +341,9 @@ set -e
 
 if [ "$PY_RC" -ne 0 ] || [ ! -f "$RC_FILE" ]; then
   echo "VM wiring failed. QEMU log:" >&2
-  tail -n 20 "$VM_DIR/qemu.log" >&2 || true
+  tail -n 20 "$VM_DIR/qemu.log" >&2
   echo "Serial log: $SERIAL_LOG" >&2
-  tail -n 40 "$SERIAL_LOG" >&2 || true
+  if [ -f "$SERIAL_LOG" ]; then tail -n 40 "$SERIAL_LOG" >&2; fi
   exit 1
 fi
 GUEST_RC="$(cat "$RC_FILE")"

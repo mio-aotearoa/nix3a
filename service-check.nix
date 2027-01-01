@@ -57,7 +57,9 @@ in
       export SIX_GUEST_RUNTIME
       cleanup() {
         ret=$?
-        if [ "$ret" -ne 0 ]; then cat "$SIX_GUEST_RUNTIME/services.log" || true; fi
+        if [ "$ret" -ne 0 ] && [ -f "$SIX_GUEST_RUNTIME/services.log" ]; then
+          cat "$SIX_GUEST_RUNTIME/services.log"
+        fi
         six-guest stop && rm -rf -- "$SIX_GUEST_RUNTIME"
       }
       trap cleanup EXIT

@@ -19,6 +19,10 @@ case ${1:-} in
 esac
 
 (umask 077; mkdir -p "$run")
+if [[ ! -w $run ]]; then
+  printf 'six-guest: no access to %s; the services belong to root, run this as root\n' "$run" >&2
+  exit 1
+fi
 # Serialize logins and manual restarts. Don't inherit the lock in s6.
 exec 9>"$run/lock"
 flock -w 30 9

@@ -23,13 +23,13 @@ mounted /run || mount -t tmpfs -o mode=0755 tmpfs /run
 mounted /tmp || mount -t tmpfs -o mode=1777 tmpfs /tmp
 
 power_off() {
-  six-guest stop || true
+  six-guest stop
   sync
   # Sysrq 'o' powers a UML or VM guest off; a failed write just returns to the loop.
   echo o >/proc/sysrq-trigger
 }
 trap power_off TERM USR2
-trap 'six-guest stop || true; sync; echo b >/proc/sysrq-trigger' INT
+trap 'six-guest stop; sync; echo b >/proc/sysrq-trigger' INT
 
 # The services' own failures must not stop the console from coming up.
 six-guest start || echo "init: guest services failed to start; see /run/six-guest/services.log" >&2
@@ -48,7 +48,7 @@ while :; do
   setsid -w -c "${login[@]}" <&0 &
   shell=$!
   while kill -0 "$shell" 2>/dev/null; do
-    wait "$shell" || true
+    wait "$shell"
   done
   # No console, no tty to take: do not spin.
   [ $((SECONDS - started)) -ge 2 ] || sleep 1

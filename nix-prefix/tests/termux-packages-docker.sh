@@ -66,12 +66,12 @@ fi
 "$PREFIX/bin/apt-mark" showmanual | grep -qxF "$pkg_to_test"
 
 # Dependencies of the leaf should be automatic (unlike bootstrap).
-auto=$("$PREFIX/bin/apt-mark" showauto | sort -u || true)
+auto=$("$PREFIX/bin/apt-mark" showauto | sort -u)
 echo "(auto count: $(echo "$auto" | grep -c . || true))"
 
 echo "== uninstall leaf + autoremove =="
 "$PREFIX/bin/pkg" uninstall -y "$pkg_to_test"
-"$PREFIX/bin/apt" autoremove -y || true
+"$PREFIX/bin/apt" autoremove -y
 if "$PREFIX/bin/dpkg-query" -W -f '${Package}\n' | grep -qxF "$pkg_to_test"; then
   echo "leaf $pkg_to_test still installed" >&2
   exit 1

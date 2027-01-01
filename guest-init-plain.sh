@@ -34,7 +34,7 @@ while :; do
   setsid -w -c /usr/bin/bash -l <&0 &
   shell=$!
   while kill -0 "$shell" 2>/dev/null; do
-    wait "$shell" || true
+    wait "$shell"
   done
   # No console, no tty to take: do not spin.
   [ $((SECONDS - started)) -ge 2 ] || sleep 1

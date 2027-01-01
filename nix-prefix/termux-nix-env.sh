@@ -23,7 +23,7 @@ if [ -z "${TMPDIR:-}" ] || [ ! -d "${TMPDIR:-}" ]; then
     if [ -d "$TERMUX_PREFIX/usr/tmp" ] && [ -w "$TERMUX_PREFIX/usr/tmp" ]; then
         export TMPDIR="$TERMUX_PREFIX/usr/tmp"
     else
-        mkdir -p "$NIX_PREFIX/tmp" 2>/dev/null || true
+        mkdir -p "$NIX_PREFIX/tmp"
         export TMPDIR="$NIX_PREFIX/tmp"
     fi
 fi
