@@ -98,10 +98,10 @@ mount -t 9p -o trans=virtio,version=9p2000.L,ro sdk /mnt/sdk
 
 echo "==> VM build setup"
 uname -a
-mount -o remount,size="$TMPFS_SIZE" / 2>/dev/null || true
-df -h / || true
+mount -o remount,size="$TMPFS_SIZE" / || echo "Warning: could not resize / to $TMPFS_SIZE" >&2
+df -h /
 
-if ! command -v bash >/dev/null 2>&1 || ! /usr/bin/cp --version >/dev/null 2>&1; then
+if ! command -v bash >/dev/null 2>&1 || ! cp --version >/dev/null 2>&1; then
   echo "==> Installing bash and coreutils"
   apk add --no-cache bash coreutils
 fi
@@ -115,9 +115,9 @@ max-jobs = $JOBS
 cores = $JOBS
 EOF
 export NIX_CONF_DIR=/tmp/nix-conf
-unset NIX_CONFIG 2>/dev/null || true
+unset NIX_CONFIG
 
-NIX_DIR="$(find /nix/store -maxdepth 1 -type d -name '*-nix-2.34.9' 2>/dev/null | head -n 1 || true)"
+NIX_DIR="$(find /nix/store -maxdepth 1 -type d -name '*-nix-2.34.9' 2>/dev/null | head -n 1)"
 if [ -z "$NIX_DIR" ]; then
   echo "==> Installing Nix"
   mkdir -p /nix
@@ -129,7 +129,7 @@ if [ -z "$NIX_DIR" ]; then
     cd /tmp/nix-install/nix-2.34.9-aarch64-linux
     USER=root HOME=/root ./install --no-daemon --yes --no-channel-add --no-modify-profile
   )
-  NIX_DIR="$(find /nix/store -maxdepth 1 -type d -name '*-nix-2.34.9' 2>/dev/null | head -n 1 || true)"
+  NIX_DIR="$(find /nix/store -maxdepth 1 -type d -name '*-nix-2.34.9' 2>/dev/null | head -n 1)"
 fi
 [ -n "$NIX_DIR" ] || die "Nix installation failed"
 NIX_BIN="$NIX_DIR/bin"
@@ -169,6 +169,6 @@ set -e
 echo "==> Build exit code: $RC"
 if [ -f "$OUT_DIR/build.log" ]; then
   echo "==> Last log lines"
-  tail -n 20 "$OUT_DIR/build.log" || true
+  tail -n 20 "$OUT_DIR/build.log"
 fi
 exit "$RC"

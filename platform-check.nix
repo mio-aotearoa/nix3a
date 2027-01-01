@@ -100,8 +100,8 @@ pkgs.runCommand "platforms-check"
 
     echo "== rootless path lengths =="
     python3 - <<'PY'
-    # <prefix>/s must be ≤ 42 so <prefix>/s/<id> can replace
-    # /nix/store/<32-char-hash> (43 chars).
+    # <prefix>/s/<id> replaces /nix/store/<32-char-hash> (43 chars). <id> is a
+    # decimal index: leave room for the slash and five digits.
     homes = {
         "termux": "${rootlessHomes.termux}",
         "app": "${rootlessHomes.app}",
@@ -112,9 +112,9 @@ pkgs.runCommand "platforms-check"
         n = len(links)
         print(f"  {name}: home_len={len(home)} links_len={n} path={home}")
         if name == "tooLong":
-            assert n > 42, f"expected too-long Termux default links, got {n}"
+            assert n > 37, f"expected too-long Termux default links, got {n}"
         else:
-            assert n <= 42, f"{name} links path too long: {n} > 42 ({links})"
+            assert n <= 37, f"{name} links path too long: {n} > 37 ({links})"
     # Documented bad default under Termux home.
     assert homes["tooLong"].endswith("/home/.nix-rootless")
     PY

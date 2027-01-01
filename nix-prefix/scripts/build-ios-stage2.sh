@@ -93,6 +93,18 @@ STATE_DIR="${NIX_PREFIX_PATH}/var/nix"
 LOG_DIR="${NIX_PREFIX_PATH}/var/log/nix"
 STORE_URI="local?store=${STORE_DIR}&state=${STATE_DIR}&log=${LOG_DIR}"
 
+case "$(uname -s)-$(uname -m)" in
+  Darwin-arm64)
+    HOST_SYSTEM="aarch64-darwin"
+    ;;
+  Linux-aarch64|Linux-arm64)
+    HOST_SYSTEM="aarch64-linux"
+    ;;
+  *)
+    die "unsupported build host: $(uname -s)-$(uname -m) (needs arm64 macOS or Linux; try build-ios-vm.sh)"
+    ;;
+esac
+
 # The target store must be writable at its logical path. macOS Nix rejects
 # building with a diverted store (storeDir != realStoreDir).
 if ! mkdir -p "$STORE_DIR" "$STATE_DIR" "$LOG_DIR" 2>/dev/null; then
@@ -106,24 +118,6 @@ if ! mkdir -p "$STORE_DIR" "$STATE_DIR" "$LOG_DIR" 2>/dev/null; then
   fi
   exit 1
 fi
-
-case "$(uname -s)-$(uname -m)" in
-  Darwin-arm64)
-    HOST_SYSTEM="aarch64-darwin"
-    ;;
-  Darwin-x86_64)
-    HOST_SYSTEM="x86_64-darwin"
-    ;;
-  Linux-x86_64)
-    HOST_SYSTEM="x86_64-linux"
-    ;;
-  Linux-aarch64|Linux-arm64)
-    HOST_SYSTEM="aarch64-linux"
-    ;;
-  *)
-    die "unsupported build host: $(uname -s)-$(uname -m)"
-    ;;
-esac
 
 command -v nix >/dev/null 2>&1 || die "nix is not available"
 command -v nix-instantiate >/dev/null 2>&1 || die "nix-instantiate is not available"

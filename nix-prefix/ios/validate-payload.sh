@@ -9,6 +9,7 @@ set -euo pipefail
 ARCHIVE=""
 REQUIRE_IOS=1
 REQUIRE_SIGNATURE=0
+STORE_DIR="/var/jb/nix/store"
 
 usage() {
   cat <<EOF
@@ -17,6 +18,7 @@ Usage: validate-payload.sh ARCHIVE [options]
 Options:
   --allow-foreign-macho  Skip the iOS platform check (unsafe; for diagnostics)
   --require-signature    Require every Mach-O file to have a valid signature
+  --store-dir DIR        Expected store directory (default: /var/jb/nix/store)
   --help                 Show this help.
 EOF
 }
@@ -30,6 +32,14 @@ while [ "$#" -gt 0 ]; do
     --require-signature)
       REQUIRE_SIGNATURE=1
       shift
+      ;;
+    --store-dir)
+      [ "$#" -ge 2 ] || {
+        echo "Error: --store-dir needs an argument" >&2
+        exit 2
+      }
+      STORE_DIR="${2%/}"
+      shift 2
       ;;
     --help|-h)
       usage
@@ -117,21 +127,22 @@ if grep -Eq '(^|[[:space:]])/nix/store/' "$PAYLOAD_DIR/registration"; then
   echo "Error: registration contains /nix/store paths" >&2
   exit 1
 fi
+# The `nix-store --load-db` format has one field per line: path, hash, size,
+# deriver (may be empty), reference count, references. Check every path in it.
 registered_count=0
 missing_count=0
-while read -r registered_path _; do
-  [ -n "$registered_path" ] || continue
+while IFS= read -r registered_path; do
   case "$registered_path" in
-    /var/jb/nix/store/*)
+    "$STORE_DIR"/*)
       registered_count=$((registered_count + 1))
-      store_entry="${registered_path#/var/jb/nix/store/}"
+      store_entry="${registered_path#"$STORE_DIR"/}"
       store_entry="${store_entry%%/*}"
       if [ ! -d "$PAYLOAD_DIR/store/$store_entry" ]; then
         echo "Error: registered store path is missing from payload: $registered_path" >&2
         missing_count=$((missing_count + 1))
       fi
       ;;
-    *)
+    /*)
       echo "Error: registration contains a foreign store path: $registered_path" >&2
       exit 1
       ;;
@@ -139,7 +150,7 @@ while read -r registered_path _; do
 done < "$PAYLOAD_DIR/registration"
 
 [ "$registered_count" -gt 0 ] || {
-  echo "Error: registration has no /var/jb/nix/store paths" >&2
+  echo "Error: registration has no $STORE_DIR paths" >&2
   exit 1
 }
 [ "$missing_count" -eq 0 ] || {
@@ -159,7 +170,7 @@ foreign=0
 unsigned=0
 
 while IFS= read -r -d '' entry; do
-  description="$(file -b "$entry" 2>/dev/null || true)"
+  description="$(file -b "$entry")"
   case "$description" in
     *Mach-O*) ;;
     *) continue ;;
@@ -200,7 +211,7 @@ done < <(find "$PAYLOAD_DIR/store" -type f -print0)
 nix_store_count=0
 while IFS= read -r -d '' nix_store; do
   nix_store_count=$((nix_store_count + 1))
-  description="$(file -b "$nix_store" 2>/dev/null || true)"
+  description="$(file -bL "$nix_store")"
   case "$description" in
     *Mach-O*) ;;
     *)
@@ -226,4 +237,4 @@ done < <(find "$PAYLOAD_DIR/store" -path '*/bin/nix-store' \( -type f -o -type l
 echo "==> Payload valid"
 printf 'Mach-O files: %d\n' "$macho_count"
 [ "$REQUIRE_IOS" -eq 1 ] && printf 'iOS Mach-O files: %d\n' "$ios_count"
-printf 'Registration entries: %d\n' "$(wc -l < "$PAYLOAD_DIR/registration" | tr -d ' ')"
+printf 'Registered path references: %d\n' "$registered_count"

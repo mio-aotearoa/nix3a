@@ -43,13 +43,14 @@ let
         inherit platform;
         user = user';
       };
+  isRoot = home.config.home.username == "root";
   activateHome = pkgs.writeShellScript "activate-home-manager" ''
     set -eu
     export HOME=${home.config.home.homeDirectory}
     export USER=${home.config.home.username}
     export LOGNAME=$USER
     export TMPDIR=/tmp TEMP=/tmp TMP=/tmp
-    unset NIX_BUILD_TOP NIX_BUILD_TOP_ORIG || true
+    unset NIX_BUILD_TOP NIX_BUILD_TOP_ORIG
     # Idempotent; home-manager skips work that is already done.
     ${home.activationPackage}/activate
   '';
@@ -89,7 +90,21 @@ nix3a.lib.mkGuest pkgs {
     [
       (mkOneshot "home-manager" {
         after = [ register ];
-        up = [ activateHome ];
+        # Services run as root; activate as the guest user, who owns the files.
+        up = [
+          (
+            if isRoot then
+              activateHome
+            else
+              pkgs.writeShellScript "activate-home-manager-as-user" ''
+                exec ${pkgs.util-linux}/bin/setpriv --reuid ${home.config.home.username} \
+                  --regid "$(${pkgs.coreutils}/bin/id -g ${home.config.home.username})" \
+                  --init-groups ${activateHome}
+              ''
+          )
+        ];
+        # The default is 10 seconds.
+        timeout-up = 120000;
       })
       (mkLongrun "clock" {
         after = [ register ];

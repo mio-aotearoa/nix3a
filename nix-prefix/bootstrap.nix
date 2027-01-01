@@ -457,8 +457,10 @@ let
         echo "Creating directories..."
         if [ -d "$STORE_DIR" ]; then
           echo "Existing store found. Removing old installation..."
-          chmod -R u+w "$STORE_DIR" 2>/dev/null || true
+          chmod -R u+w "$STORE_DIR"
           rm -rf "$STORE_DIR"
+          # The old database lists the paths just removed as valid.
+          rm -rf "$STATE_DIR/db"
         fi
 
         mkdir -p "$STORE_DIR"

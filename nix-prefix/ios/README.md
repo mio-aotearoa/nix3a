@@ -2,7 +2,7 @@
 
 Prefixed Nix store work for rootless jailbreaks (Dopamine / Procursus-style). The target layout is `/var/jb/nix`, with iOS Mach-O binaries rather than macOS binaries.
 
-**Status:** installer and CI infrastructure are implemented; the native Nix closure is still blocked. The device installer now validates and transactionally installs device-ready payloads, but the pinned nixpkgs `pkgsCross.iphone64` stdenv cannot currently evaluate ordinary cross packages, including `hello`. The existing `bootstrap.nix` host-closure path is kept only as bootstrap research and must not be distributed as an iOS build.
+**Status:** the installer, the validator and a cross-build path for the native closure are implemented; no payload has been run on a device. nixpkgs' own `pkgsCross.iphone64` stdenv cannot evaluate ordinary packages, including `hello`, so `platforms.mkIosPkgs` builds with an imported iPhoneOS SDK instead. `bootstrap.nix`'s `hostClosure` is bootstrap research only and must not be distributed as an iOS build.
 
 ## Why not `/nix`?
 
@@ -35,7 +35,7 @@ Procursus userspace stays under `/var/jb/usr`, …; Nix sits alongside as `/var/
 - **Not** nixpkgs `aarch64-darwin` (macOS). macOS Mach-O does not run as iOS userspace.
 - Target **iOS Darwin**: `iphoneos` / `aarch64-apple-ios` (nixpkgs: `pkgsCross.iphone64`).
 - Procursus uses GNU triple `aarch64-apple-darwin` with `PLATFORM=iphoneos` and `MEMO_PREFIX=/var/jb` for `iphoneos-arm64-rootless` — same naming confusion; the SDK/min-OS is what matters.
-- Bootstrap **host**: Apple Silicon Mac (`aarch64-darwin`), cross toward iOS.
+- Bootstrap **host**: Apple Silicon Mac (`aarch64-darwin`) or `aarch64-linux` (for example the VM from `scripts/build-ios-vm.sh`), cross toward iOS.
 
 ## Termux vs Rootless iOS
 
@@ -43,14 +43,17 @@ Procursus userspace stays under `/var/jb/usr`, …; Nix sits alongside as `/var/
 |---|--------|----------------|
 | Prefix | `/data/data/com.termux/files/nix` | `/var/jb/nix` |
 | Binary format | ELF (Android Bionic) | Mach-O (iOS Darwin) |
-| Bootstrap method | Pure dramforever Stage 1 → Stage 2 | Stage 2 blocked by incomplete iPhone cross stdenv |
+| Bootstrap method | Pure dramforever Stage 1 → Stage 2 | Stage 1 → Stage 2 with an imported iPhoneOS SDK (`mkIosPkgs`) |
 | Extra | Single fixed `armv8.2-a` ISA | Ad-hoc codesign + entitlements on device |
 
 Nix must be built with Meson `nix-store` (`store-dir`, `localstatedir`, `log-dir`, `sysconfdir`) and `nix` (`localstatedir`, `sysconfdir`) pointed at `/var/jb/nix`. A device-ready Stage-2 closure must contain only `arm64` Mach-O files whose load commands target iOS, and it must use `/var/jb/nix/store` in its registration database.
 
 ## Files
 
-- [`bootstrap.nix`](bootstrap.nix) — experimental host Stage-1 driver and blocked Stage-2 packaging path
+- [`bootstrap.nix`](bootstrap.nix) — host Stage-1 driver and Stage-2 payload (needs `iosSdk`)
+- [`import-sdk.sh`](import-sdk.sh) — imports the iPhoneOS SDK into a store
+- [`../scripts/build-ios-stage2.sh`](../scripts/build-ios-stage2.sh) — builds the Stage-2 payload in a prefixed store
+- [`../scripts/build-ios-vm.sh`](../scripts/build-ios-vm.sh) — runs that build in an Alpine aarch64 VM (`nix run .#ios-vm-build`)
 - [`ios-nix-env.sh`](ios-nix-env.sh) — shell env for the device
 - [`install-nix-ios.sh`](install-nix-ios.sh) — device-side archive/payload entry point
 - [`install-payload.sh`](install-payload.sh) — transactional payload installer with rollback
@@ -70,7 +73,7 @@ nix build .#ios-toolkit
 tar -tzf result/nix-ios-toolkit.tar.gz
 ```
 
-The `iOS Jailbreak Bootstrap` workflow runs on every relevant pull request:
+The `iOS Jailbreak Bootstrap` workflow (`nix-prefix/.github/workflows/`; GitHub does not run it from there, only from the repository root) does this:
 
 - Packages and shellchecks the installer toolkit on Ubuntu.
 - Confirms the macOS runner is Apple Silicon with an iPhoneOS SDK installed.
@@ -100,7 +103,9 @@ tarball/
 
 The validator requires `store/*/bin/nix-store`, `/var/jb/nix/store` paths in `registration`, and at least one iOS Mach-O file. It rejects host macOS binaries and ELF closures.
 
-The current `ios/bootstrap.nix -A installer` path does not produce a valid payload and is intentionally not used by CI. It builds a host closure with prefixed paths as an experiment and then runs `validate-payload.sh`; the build is expected to fail until the closure is replaced with genuine iOS Mach-O packages.
+For a payload built with another prefix (`build-ios-stage2.sh --prefix`), pass `--store-dir DIR/nix/store`.
+
+`ios/bootstrap.nix`'s `installer` needs `iosSdk` and a store at the target prefix, which `scripts/build-ios-stage2.sh` sets up; it runs `validate-payload.sh` on the result. CI does not build it.
 
 ## Install (on device)
 
@@ -127,7 +132,7 @@ The installer refuses legacy archives that do not include `install-payload.sh`. 
 ## Limitations
 
 - No official binary cache (custom store prefix).
-- The pinned nixpkgs iPhone cross stdenv fails while evaluating the Apple SDK propagation, so no native Nix closure is produced yet.
-- A real closure still needs iOS-appropriate dependencies, linking, ad-hoc signing, and registration after signing.
+- The closure is a world rebuild and needs an iPhoneOS SDK, which is not redistributable.
+- It still needs ad-hoc signing, and registration after signing.
 - The macOS host Stage-1 driver is useful for bootstrap experiments but is not itself runnable on iOS.
 - RootHide (randomized jb root) is out of scope; this track assumes fixed `/var/jb`.

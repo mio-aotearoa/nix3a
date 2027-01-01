@@ -227,6 +227,16 @@ pkgs.runCommand "termux-services-unit"
     fi
     grep -qxF crond "$XDG_STATE_HOME/termux-services/enabled"
 
+    echo "== 5) dry run changes nothing; later activation entries still run =="
+    : > "$fake/log/actions"
+    DRY_RUN=1 bash "$act_enable"
+    test ! -s "$fake/log/actions"
+    mv "$termux_usr/bin/sv-enable" "$fake/sv-enable.off"
+    { echo 'set -eu'; cat "$act_enable"; echo 'echo NEXT_ENTRY_RAN'; } > "$fake/act-joined.sh"
+    bash "$fake/act-joined.sh" | grep -qxF NEXT_ENTRY_RAN
+    mv "$fake/sv-enable.off" "$termux_usr/bin/sv-enable"
+    head -n 1 "$termux_usr/var/service/hello/run" | grep -qxF '#!/bin/sh'
+
     echo "TERMUX_SERVICES_UNIT_OK"
     mkdir -p "$out"
     echo TERMUX_SERVICES_UNIT_OK > "$out/result"

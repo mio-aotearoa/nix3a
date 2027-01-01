@@ -1,5 +1,7 @@
 # Binary Caching, GitHub Pages Substituter & VM Testing
 
+> **Status:** these workflows are in `nix-prefix/.github/workflows/`. GitHub only runs workflows from the repository root, so since `nix-prefix` moved into the nix3a repository they do not run, and the Pages cache below is not published. Move them to the root `.github/workflows/` (and adjust their paths) to use them.
+
 ## 1. Host / CI Binary Cache (Cachix: `prefix.cachix.org`)
 
 Host and GitHub Actions builds (Stage-1 prefixed `nix-store` / `nix` CLI, Android NDK r27 Bionic cross toolchains, VM tests) are cached on Cachix:
@@ -29,7 +31,7 @@ A Nix HTTP binary cache is purely static files (`nix-cache-info`, `<hash>.narinf
 4. Push to `main` or run **Build and Release** manually. The Pages cache is exported from the aarch64 Stage-2 release artifact.
 5. On Termux, add the published URL and public key (also served at `/public-key.txt`) to `/data/data/com.termux/files/nix/etc/nix/nix.conf`:
    ```ini
-   extra-substituters = https://mio-aotearoa.github.io/nix-prefix
+   extra-substituters = https://mio-aotearoa.github.io/nix3a
    extra-trusted-public-keys = mio-aotearoa.github.io-1:<base64-public-key>
    ```
 
@@ -41,11 +43,17 @@ The Stage-2 build can exceed the standard GitHub-hosted Linux runner's 14 GB SSD
 
 ## 3. Automated QEMU/KVM VM Test
 
-[`tests/vm-test.nix`](../tests/vm-test.nix) boots a real NixOS QEMU/KVM VM as unprivileged Termux user `u0_a100` (UID `10100`, home `/data/data/com.termux/files/home`) and verifies:
+[`tests/vm-test.nix`](../tests/vm-test.nix) boots a real NixOS QEMU/KVM VM as unprivileged Termux user `u0_a100` (UID `10100`, home `/data/data/com.termux/files/home`):
 
 ```bash
 nix build .#checks.x86_64-linux.vm-test -L
 ```
+
+It verifies:
+
+1. **dramforever Stage 1 → Stage 2:** Verifies compiled-in `store-dir`, `localstatedir`, `log-dir`, `sysconfdir` in `nixStage1`, genuine builds directly into `/data/data/com.termux/files/nix/store` (zero `patchelf`!), `nix-store --verify --check-contents`, and `bootstrap.nix`'s strict `builtins.storeDir == "/data/data/com.termux/files/nix/store"` Stage-2 invariant.
+2. **Android Bionic + Fixed `armv8.2-a` ISA:** Verifies a real cross-compiled `aarch64-unknown-linux-android` (`armv8.2-a`) binary uses `/system/bin/linker64` and `libc.so` (zero glibc), verifies `platforms.nix` fixes `aarch64` to Bionic + `armv8.2-a`, and verifies `home-manager/termux.nix` evaluates cleanly under Bionic.
+3. **Home Manager on Termux:** Verifies `termux-home-manager-init`, Termux-patched `home-manager`, and real generation 1 → generation 2 activation under `/data/data/com.termux/files/home` (dotfiles, `~/.bashrc`, `~/.config/git/config`, `hm-session-vars.sh`, `~/.nix-profile/bin/termux-greet`, and `home-manager generations`).
 
 ### Termux apt (`termux.packages`) tests
 
@@ -67,7 +75,3 @@ nix build .#checks.x86_64-linux.vm-test -L
   nix run .#termux-packages-docker-test
   # or: ./tests/termux-packages-docker.sh
   ```
-
-1. **dramforever Stage 1 → Stage 2:** Verifies compiled-in `store-dir`, `localstatedir`, `log-dir`, `sysconfdir` in `nixStage1`, genuine builds directly into `/data/data/com.termux/files/nix/store` (zero `patchelf`!), `nix-store --verify --check-contents`, and `bootstrap.nix`'s strict `builtins.storeDir == "/data/data/com.termux/files/nix/store"` Stage-2 invariant.
-2. **Android Bionic + Fixed `armv8.2-a` ISA:** Verifies a real cross-compiled `aarch64-unknown-linux-android` (`armv8.2-a`) binary uses `/system/bin/linker64` and `libc.so` (zero glibc), verifies `platforms.nix` fixes `aarch64` to Bionic + `armv8.2-a`, and verifies `home-manager/termux.nix` evaluates cleanly under Bionic.
-3. **Home Manager on Termux:** Verifies `termux-home-manager-init`, Termux-patched `home-manager`, and real generation 1 → generation 2 activation under `/data/data/com.termux/files/home` (dotfiles, `~/.bashrc`, `~/.config/git/config`, `hm-session-vars.sh`, `~/.nix-profile/bin/termux-greet`, and `home-manager generations`).

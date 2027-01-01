@@ -76,7 +76,10 @@ PAYLOAD_STORE="$PAYLOAD_ROOT/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-ios-probe"
 mkdir -p "$PAYLOAD_STORE/bin"
 cp "$WORK_DIR/probe" "$PAYLOAD_STORE/bin/nix"
 ln -s nix "$PAYLOAD_STORE/bin/nix-store"
-printf '%s\n' '/var/jb/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-ios-probe/bin/nix' \
+# Same fields as closureInfo's registration: path, hash, size, deriver, references.
+SYNTHETIC_PATH=/var/jb/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-ios-probe
+printf '%s\n' "$SYNTHETIC_PATH" \
+  sha256:0000000000000000000000000000000000000000000000000000 1 "" 1 "$SYNTHETIC_PATH" \
   > "$PAYLOAD_ROOT/registration"
 printf '%s\n' '#!/bin/sh' 'exit 0' > "$PAYLOAD_ROOT/install.sh"
 chmod +x "$PAYLOAD_ROOT/install.sh"

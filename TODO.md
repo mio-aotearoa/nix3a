@@ -1,7 +1,7 @@
 # TODO
 
 Work that is not done yet. Items are grouped by area; nothing here is
-verified on a device unless it says so. See the README for scope.
+verified on a device unless it says so. See README.LLM.md for scope.
 
 ## One app on Android: Termux + API + GUI + X11
 
@@ -20,7 +20,6 @@ patching), `nix3a.prefix` (rebuild-the-world).
 - [ ] Confirm nix-rootless activate under `/data/data/n.n3a/files/n` on device.
 - [ ] Confirm stock Termux installer + HM apt/services on a real device.
 
-
 The gvx Termux fork (`nix3a.gvx` / `nix-gvx-apk`) has Termux:API, Termux:GUI
 and Termux:X11 built into the same APK as library modules
 (`patches/termux-plugins`), with no plugin apps and no extra `sharedUserId`.
@@ -33,14 +32,12 @@ tested against a fake host (`am` with the real `termux-api` client, and the X11
 relay). None of the Android side has run on a device.
 
 - [ ] Run on a device: `termux-battery-status`, `termux-toast`, a Termux:GUI
-      client, and `termux-x11` with an X client (the guest has no X clients
-      yet; add a small one such as `xterm` or `xeyes` to the Android guest).
+      client, and `termux-x11` with an X client (the default guest has
+      none; add a small one such as `xterm` or `xeyes`).
 - [ ] Check that the X server started with `app_process` from the app finds its
       broadcast receiver (`LorieApp$Receiver`) and surface; this was ported
       from Termux's own flow, where the server is started by another app.
 - [ ] Stop the X server when the app's last session ends.
-- [ ] Termux:GUI hardware buffers need fd passing, which the TCP relay cannot
-      do (see limits).
 - [ ] A Java unit test for `GuestBridge`'s `am` parsing (allow-list, extras).
 - [x] CI: build `nix-gvx-apk` on push / workflow_dispatch (guest-bridge is a flake check).
 
@@ -55,8 +52,7 @@ Known limits:
 
 - [ ] Boot the Switch 2 launcher on the Btrfs segments (the kernel build and
       an LKL read of the image pass; the Switch itself has not run it).
-
-- [ ] Run the APK, the Windows bundle, the NX2Linux NRO and both iOS apps on
+- [ ] Run the APK, the Windows bundle, the NX2PC NRO and both iOS apps on
       real devices.
 - [ ] Compile the LinuxRunner and Kernarium patches with Xcode.
 - [ ] Boot Kernarium's UML kernel on the Btrfs image and run `guest-init.sh`.

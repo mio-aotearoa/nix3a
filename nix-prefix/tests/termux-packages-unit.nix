@@ -233,6 +233,24 @@ pkgs.runCommand "termux-packages-unit"
       exit 1
     fi
 
+    echo "== 4b) a failed uninstall stops activation and keeps the state =="
+    cp "$termux_usr/bin/pkg" "$fake/pkg.ok"
+    sed -i 's/^set -eu$/[ "$1" != uninstall ] || exit 1/' "$termux_usr/bin/pkg"
+    if bash -eu "$act_cleanup"; then echo "failed uninstall was ignored" >&2; exit 1; fi
+    grep -qxF openssh "$XDG_STATE_HOME/termux-packages/managed"
+    cp "$fake/pkg.ok" "$termux_usr/bin/pkg"
+    bash -eu "$act_cleanup"
+    if grep -qxF openssh "$installed"; then echo "uninstall was not retried" >&2; exit 1; fi
+
+    echo "== 5) dry run changes nothing; later activation entries still run =="
+    : > "$log"
+    DRY_RUN=1 bash "$act_install"
+    test ! -s "$log"
+    mv "$termux_usr" "$termux_usr.off"
+    { echo 'set -eu'; cat "$act_install"; echo 'echo NEXT_ENTRY_RAN'; } > "$fake/act-joined.sh"
+    bash "$fake/act-joined.sh" | grep -qxF NEXT_ENTRY_RAN
+    mv "$termux_usr.off" "$termux_usr"
+
     echo "TERMUX_PACKAGES_UNIT_OK"
     mkdir -p "$out"
     cp "$log" "$out/last-log.txt"

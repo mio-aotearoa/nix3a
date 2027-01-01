@@ -104,7 +104,7 @@ let
       else
         ${
           if s.ensureStarted then
-            ''"$termux_usr/bin/sv-enable" ${escapeShellArg name} || true''
+            ''"$termux_usr/bin/sv-enable" ${escapeShellArg name} || echo "termux.services: ${name}: sv-enable failed" >&2''
           else
             "rm -f ${escapeShellArg "${dir}/down"}"
         }
@@ -181,12 +181,18 @@ in
           if [ -n "''${PREFIX:-}" ] && [ -x "$PREFIX/bin/service-daemon" ]; then
             export SVDIR="''${SVDIR:-$PREFIX/var/service}"
             export LOGDIR="''${LOGDIR:-$PREFIX/var/log}"
-            "$PREFIX/bin/service-daemon" start >/dev/null 2>&1 || true
+            "$PREFIX/bin/service-daemon" start >/dev/null 2>&1
           fi
         ''
       );
 
+      # In a subshell for the same reason as termuxPackages.
       home.activation.termuxServices = lib.hm.dag.entryAfter [ "termuxPackages" "writeBoundary" ] ''
+        (
+        if [ -n "''${DRY_RUN+set}" ]; then
+          echo "termux.services: dry run; leaving Termux services alone"
+          exit 0
+        fi
         termux_usr=${escapeShellArg usrPrefix}
         sv_dir=${escapeShellArg svDir}
         state_dir="''${XDG_STATE_HOME:-$HOME/.local/state}/${stateRel}"
@@ -205,7 +211,8 @@ in
 
         # Best-effort start of runsvdir (same as profile.d/start-services.sh).
         if [ -x "$termux_usr/bin/service-daemon" ]; then
-          "$termux_usr/bin/service-daemon" start >/dev/null 2>&1 || true
+          "$termux_usr/bin/service-daemon" start >/dev/null ||
+            echo "termux.services: could not start service-daemon" >&2
         fi
 
         desired=$(mktemp)
@@ -228,7 +235,8 @@ in
             echo "termux.services: disabling removed managed services..."
             while read -r name; do
               [ -n "$name" ] || continue
-              "$termux_usr/bin/sv-disable" "$name" || true
+              "$termux_usr/bin/sv-disable" "$name" ||
+                echo "termux.services: $name: sv-disable failed" >&2
             done < "$extras"
           fi
         ''}
@@ -236,6 +244,7 @@ in
         ${concatStringsSep "\n" (mapAttrsToList enableOne enabledServices)}
 
         cp "$desired" "$state_file"
+        )
       '';
     }
 

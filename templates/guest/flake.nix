@@ -2,7 +2,7 @@
   description = "My guest, built on nix3a";
 
   inputs = {
-    nix3a.url = "github:mio-aotearoa/nixos-as-an-app";
+    nix3a.url = "github:mio-aotearoa/nix3a";
     nixpkgs.follows = "nix3a/nixpkgs";
     home-manager.follows = "nix3a/home-manager";
   };

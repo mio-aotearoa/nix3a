@@ -4,9 +4,6 @@
 # shell on the console as the configured guest user. Bash reaps orphaned
 # children as PID 1.
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/bin
-# shellcheck disable=SC1091
-[ -r /etc/nix3a/user ] && . /etc/nix3a/user
-NIX3A_USER=${NIX3A_USER:-root}
 export HOME=/root LANG=en_US.UTF-8 USER=root LOGNAME=root
 
 mounted() { mountpoint -q "$1"; }
@@ -33,7 +30,7 @@ while :; do
   # runs in the background and init waits for it: bash only runs a trap
   # (TERM, power off) between commands, never while a foreground one runs.
   # Login as root first so /etc/profile can run first-start setup, then
-  # (when the guest user is not root) drop via su from the profile.
+  # (when the guest user is not root) the profile drops to that user with setpriv.
   setsid -w -c /usr/bin/bash -l <&0 &
   shell=$!
   while kill -0 "$shell" 2>/dev/null; do

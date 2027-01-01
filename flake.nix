@@ -1,5 +1,5 @@
 {
-  description = "sixos-based aarch64 guest userland with a compressed Btrfs root";
+  description = "NixOS userland (sixos or plain) as an application on Switch 2, Android, iOS and Windows";
 
   nixConfig = {
     extra-substituters = [ "https://nix3a.cachix.org" ];
@@ -103,7 +103,7 @@
     # gvx uses nix3a.gvx and prefix uses nix3a.prefix (separate APKs).
     nix-rootless.url = "git+https://tangled.org/superkenvery.tngl.sh/nix-rootless?rev=88d1e003f725268ac7e1f234089c65de3790ad0d";
     # Prefixed-store tracks that rebuild the world (Bionic Termux + rootless iOS).
-    # Not a github: fetch: keep the in-tree copy (see AGENTS.md / applyPatches).
+    # Developed in this repository (nix-prefix/), not fetched from elsewhere.
     nix-prefix = {
       url = "path:./nix-prefix";
       inputs.home-manager.follows = "home-manager";
@@ -138,7 +138,8 @@
     let
       lib = nixpkgs.lib;
 
-      # Systems we can *build the disk* on. The guest itself is always aarch64.
+      # Systems we can build on. Guests are aarch64, except windows-amd64 and the
+      # local run-guest-dir / test-init helpers, which use the host's CPU.
       hostSystems = [
         "x86_64-linux"
         "aarch64-linux"
@@ -596,8 +597,14 @@
                 ${testTermux} --upgrade | tee termux-up
                 grep -F 'fake-upstream args:--upgrade' termux-up
                 if ${testTermux} --nope; then echo "expected usage failure" >&2; exit 1; fi
+                # The shebang works, and shims of removed commands go away.
+                test "$(head -c 9 ${testTermux})" = '#!/bin/sh'
+                ln -s ../shim-exec /tmp/nix3a-rl-termux/n/shimbin/removed-command
+                NIX_ROOTLESS_HOME=/tmp/nix3a-rl-termux/n /tmp/nix3a-rl-termux/n/sync-shims
+                test ! -L /tmp/nix3a-rl-termux/n/shimbin/removed-command
+                test -L /tmp/nix3a-rl-termux/n/shimbin/nix-store
                 # Repair restores our files without running the upstream installer.
-                rm -f /tmp/nix3a-rl-termux/n/etc/nix.conf /tmp/nix3a-rl-termux/n/shim-exec /tmp/nix3a-rl-termux/n/sync-shims
+                rm -f /tmp/nix3a-rl-termux/n/sigsys.so /tmp/nix3a-rl-termux/n/etc/nix.conf /tmp/nix3a-rl-termux/n/shim-exec /tmp/nix3a-rl-termux/n/sync-shims
                 sed -i '/^# nix3a shimbin/,$d' /tmp/nix3a-rl-termux/n/activate
                 ${testTermux} --repair | tee termux-repair
                 if grep -F 'fake-upstream args' termux-repair; then echo "repair ran upstream installer" >&2; exit 1; fi
@@ -606,6 +613,7 @@
                 grep -F 'shimbin' /tmp/nix3a-rl-termux/n/activate
                 test -x /tmp/nix3a-rl-termux/n/shim-exec
                 test -x /tmp/nix3a-rl-termux/n/sync-shims
+                test -s /tmp/nix3a-rl-termux/n/sigsys.so
                 # Repair restores a missing activate without the upstream installer.
                 rm -f /tmp/nix3a-rl-termux/n/activate
                 ${testTermux} --repair | tee termux-repair-activate

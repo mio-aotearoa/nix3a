@@ -43,11 +43,7 @@ let
               chmod 0644 "$file"
               mv -f "$file" /etc/machine-id
             fi
-            mkdir -p ${lib.escapeShellArg user'.home}
-            chown ${toString user'.uid}:${toString user'.gid} ${lib.escapeShellArg user'.home} 2>/dev/null || true
-            chmod 0700 ${lib.escapeShellArg user'.home} 2>/dev/null || true
-            mkdir -p /nix/var/nix/profiles/per-user/${user'.name} /nix/var/nix/gcroots/per-user/${user'.name}
-            chown -R ${toString user'.uid}:${toString user'.gid}               /nix/var/nix/profiles/per-user/${user'.name}               /nix/var/nix/gcroots/per-user/${user'.name} 2>/dev/null || true
+            ${base.setupHome user'}
           ''
       )
     ];
@@ -64,6 +60,7 @@ let
               ${pkgs.nix}/bin/nix-store --store local --load-db < /nix-path-registration
               rm /nix-path-registration
             fi
+            ${base.ownStore user'}
           ''
       )
     ];

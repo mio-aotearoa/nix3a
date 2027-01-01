@@ -2,15 +2,15 @@
 # One-line installer for Nix + Home Manager on Termux
 #
 # Usage:
-#   curl -fsSL https://raw.githubusercontent.com/mio-aotearoa/nix-prefix/main/install-nix-termux.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/mio-aotearoa/nix3a/main/nix-prefix/install-nix-termux.sh | bash
 # Or:
-#   wget -qO- https://raw.githubusercontent.com/mio-aotearoa/nix-prefix/main/install-nix-termux.sh | bash
+#   wget -qO- https://raw.githubusercontent.com/mio-aotearoa/nix3a/main/nix-prefix/install-nix-termux.sh | bash
 
 set -euo pipefail
 
 # Configuration
 REPO_OWNER="mio-aotearoa"
-REPO_NAME="nix-prefix"
+REPO_NAME="nix3a"
 GITHUB_API="https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/releases/latest"
 TERMUX_PREFIX="/data/data/com.termux/files"
 NIX_PREFIX="${TERMUX_PREFIX}/nix"
@@ -34,7 +34,7 @@ error()   { echo -e "${RED}Error:${NC} $1" >&2; }
 die()     { error "$1"; exit 1; }
 
 cleanup() {
-    rm -rf "$TMP_DIR" 2>/dev/null || true
+    rm -rf "$TMP_DIR"
 }
 trap cleanup EXIT
 
@@ -188,7 +188,7 @@ echo -e "  ${BLUE}home-manager --version${NC}"
 echo ""
 echo "Initialize Home Manager:"
 echo -e "  ${BLUE}termux-home-manager-init${NC}"
-echo -e "  ${BLUE}home-manager switch${NC}"
+echo -e "  ${BLUE}home-manager switch --flake ~/.config/home-manager#$(id -un)${NC}"
 echo ""
 echo "Optional Termux add-ons (install the apps from the same source as Termux):"
 echo -e "  ${BLUE}pkg install termux-api${NC}                        then: termux-api-doctor"

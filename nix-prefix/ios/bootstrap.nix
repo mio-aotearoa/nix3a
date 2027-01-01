@@ -5,17 +5,17 @@
 # Parallel to ../bootstrap.nix (Termux / Android Bionic), with ZERO path-replacing hacks
 # (no install_name_tool / Mach-O rewriting):
 #   - Store lives at /var/jb/nix (SSV makes /nix on / impossible)
-#   - Flavor 1 (`nixStage1`): host Nix (aarch64-darwin) compiled with store-dir=/var/jb/nix/store
+#   - Flavor 1 (`nixStage1`): host Nix compiled with store-dir=/var/jb/nix/store
 #   - Flavor 2 (`installer`): requires a real iOS closure built with builtins.storeDir == "/var/jb/nix/store"
-#   - Host: aarch64-darwin (Apple Silicon Mac); target: iOS Darwin (iphone64)
+#   - Host: aarch64-darwin (Apple Silicon Mac) or aarch64-linux; target: iOS Darwin (iphone64)
 #
-# The current nixpkgs iphone64 stdenv cannot build ordinary packages, so the
-# default installer path produces a HOST-ONLY research payload. Do not ship it.
-# Device payloads must pass ios/validate-payload.sh.
+# nixpkgs' own iphone64 stdenv cannot build ordinary packages. Pass `iosSdk` (see
+# ios/import-sdk.sh) to use platforms.mkIosPkgs instead; `installer` and
+# `nixBootIos` throw without it. Payloads must pass ios/validate-payload.sh.
 #
-# Usage (on aarch64-darwin, via the flake — do not rely on NIX_PATH / <nixpkgs>):
+# Usage (on an aarch64 Mac or Linux host, via the flake — do not rely on NIX_PATH / <nixpkgs>):
 #   nix build path:.#ios-nix-stage1
-#   # Stage 2 still needs a store with builtins.storeDir == /var/jb/nix/store
+#   ./scripts/build-ios-stage2.sh   # Stage 2, in a store at /var/jb/nix/store
 
 {
   pkgs ? throw "ios/bootstrap.nix: pass pkgs from a flake input (see flake.nix)",
@@ -202,9 +202,9 @@ let
             Config: ${confDir}
 
           Platform notes:
-            - Host build: aarch64-darwin
+            - Host build: aarch64-darwin or aarch64-linux
             - Device target: iOS Darwin (arm64-apple-ios)
-            - /nix on system root is impossible under SSV; use /var/jb/nix
+            - /nix on system root is impossible under SSV; use ${nixPrefix}
             - allow-symlinked-store required because /var/jb is a symlink
             - Ad-hoc codesign + entitlements required on device
 
@@ -224,7 +224,7 @@ let
           ls -lh nix-ios-jb-aarch64.tar.gz
 
           # Reject host macOS binaries and non-prefixed store paths.
-          ${./validate-payload.sh} nix-ios-jb-aarch64.tar.gz
+          ${pkgs.runtimeShell} ${./validate-payload.sh} --store-dir ${storeDir} nix-ios-jb-aarch64.tar.gz
         '';
       };
 

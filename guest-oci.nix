@@ -5,7 +5,7 @@
   # "none" for the APK (compressed once by zip); "zstd" for downloads.
   compressor ? "none",
 }:
-# The sixos guest as an OCI/docker archive, for `rungvx load -i`.
+# A guest as an OCI/docker archive, for `rungvx load -i`.
 # Same userland as the disk images: the root tree plus its Nix closure.
 let
   closure = pkgs.closureInfo { rootPaths = [ tree ]; };
@@ -24,6 +24,9 @@ pkgs.dockerTools.buildLayeredImage {
     chmod 1777 tmp var/tmp
     chmod 0700 root
     chmod 0640 etc/shadow
+    # As in the disk images: garbage collection must keep the baked-in userland.
+    # This also makes the tree itself part of the image, as registered.
+    ln -s ${tree} nix/var/nix/gcroots/baked-root
     # Lets the guest's `nix-register` oneshot register the baked-in store.
     cp ${closure}/registration nix-path-registration
   '';

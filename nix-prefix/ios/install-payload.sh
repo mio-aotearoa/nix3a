@@ -115,7 +115,11 @@ rollback() {
   if [ "$INSTALL_OK" -eq 0 ]; then
     warning "installation failed; restoring the previous prefix"
     if [ -e "$NIX_PREFIX" ] || [ -L "$NIX_PREFIX" ]; then
-      mv "$NIX_PREFIX" "$FAILED_PREFIX" 2>/dev/null || true
+      if ! mv "$NIX_PREFIX" "$FAILED_PREFIX"; then
+        # Moving the backup now would put it inside the failed prefix.
+        warning "could not move $NIX_PREFIX away; a previous prefix, if any, is at $BACKUP_PREFIX"
+        exit "$status"
+      fi
     fi
     if [ -e "$BACKUP_PREFIX" ] || [ -L "$BACKUP_PREFIX" ]; then
       mv "$BACKUP_PREFIX" "$NIX_PREFIX"

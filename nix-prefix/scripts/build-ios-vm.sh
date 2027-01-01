@@ -365,7 +365,7 @@ cp -a "$VM_OUT/." "$OUT_DIR/"
 if [ "$GUEST_RC" -ne 0 ]; then
   echo "VM build failed with exit code $GUEST_RC." >&2
   if [ -f "$OUT_DIR/build.log" ]; then
-    tail -n 40 "$OUT_DIR/build.log" >&2 || true
+    tail -n 40 "$OUT_DIR/build.log" >&2
   fi
   exit "$GUEST_RC"
 fi

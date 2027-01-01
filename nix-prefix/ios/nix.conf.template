@@ -32,11 +32,11 @@ trusted-public-keys =
 # substituters = https://your-cache.example.com
 # trusted-public-keys = your-cache.example.com:base64encodedkey
 
-# experimental-features = nix-command flakes
+experimental-features = nix-command flakes
 
 keep-build-log = true
 keep-failed = false
-auto-optimise-store = true
+auto-optimise-store = false
 
 # min-free = 1073741824
 # max-free = 3221225472

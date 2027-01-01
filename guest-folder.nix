@@ -16,7 +16,9 @@ pkgs.runCommand "guest-root-dir" { } ''
   chmod 1777 "$out/tmp" "$out/var/tmp"
   chmod 0700 "$out/root"
   # Non-root homes are created in the tree; leave mode for first-start chown.
-  if [ -d "$out/home" ]; then chmod 0755 "$out/home" || true; fi
+  if [ -d "$out/home" ]; then chmod 0755 "$out/home"; fi
+  # As in the disk images: garbage collection must keep the baked-in userland.
+  ln -s ${tree} "$out/nix/var/nix/gcroots/baked-root"
   # The first start registers the baked-in store (nix-register / guest setup).
   cp ${closure}/registration "$out/nix-path-registration"
 ''

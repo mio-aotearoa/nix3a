@@ -30,9 +30,30 @@ let
       group = u.group or (if isRoot then "root" else name);
       home = u.home or (if isRoot then "/root" else "/home/${name}");
     };
+
+  # Give paths to a non-root guest user. A container that maps a single uid
+  # cannot do that: say so and go on, the guest still works as root.
+  giveTo =
+    u: what:
+    lib.optionalString (u.name != "root") ''
+      if ! chown ${toString u.uid}:${toString u.gid} ${what}; then
+        echo ${lib.escapeShellArg "nix3a: chown ${what} to ${u.name} failed"} >&2
+      fi
+    '';
+  # Images keep every inode as root; fixed here at startup.
+  setupHome =
+    u:
+    ''
+      mkdir -p ${lib.escapeShellArg u.home} /nix/var/nix/{profiles,gcroots}/per-user/${u.name}
+      chmod 0700 ${lib.escapeShellArg u.home}
+    ''
+    + giveTo u (lib.escapeShellArg u.home);
+  # Single-user Nix has no daemon: a non-root guest user must own the store
+  # directory and Nix's state and build logs. Run after registration.
+  ownStore = u: giveTo u "/nix/store" + giveTo u "-R /nix/var";
 in
 {
-  inherit mkUser;
+  inherit mkUser setupHome ownStore;
 
   basePackages = with pkgs; [
     bashInteractive
@@ -219,7 +240,11 @@ in
       set -eu
       mkdir -p /tmp /var/tmp /run/lock
       # Already right in the images; may not be ours to change in a container.
-      chmod 1777 /tmp /var/tmp 2>/dev/null || true
+      for dir in /tmp /var/tmp; do
+        if [ ! -k "$dir" ] && ! chmod 1777 "$dir"; then
+          echo "nix3a: could not make $dir writable for everyone" >&2
+        fi
+      done
       if [ ! -s /etc/machine-id ]; then
         file=$(mktemp /etc/machine-id.XXXXXX)
         trap 'rm -f "$file"' EXIT
@@ -227,14 +252,11 @@ in
         chmod 0644 "$file"
         mv -f "$file" /etc/machine-id
       fi
-      mkdir -p ${lib.escapeShellArg u.home}
-      chown ${toString u.uid}:${toString u.gid} ${lib.escapeShellArg u.home} 2>/dev/null || true
-      chmod 0700 ${lib.escapeShellArg u.home} 2>/dev/null || true
-      mkdir -p /nix/var/nix/profiles/per-user/${u.name} /nix/var/nix/gcroots/per-user/${u.name}
-      chown -R ${toString u.uid}:${toString u.gid}         /nix/var/nix/profiles/per-user/${u.name}         /nix/var/nix/gcroots/per-user/${u.name} 2>/dev/null || true
+      ${setupHome u}
       if [ -s /nix-path-registration ]; then
         ${pkgs.nix}/bin/nix-store --store local --load-db < /nix-path-registration
         rm /nix-path-registration
       fi
+      ${ownStore u}
     '';
 }

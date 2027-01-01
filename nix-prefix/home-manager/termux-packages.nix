@@ -170,7 +170,14 @@ in
   };
 
   config = mkIf (packages != [ ] || cfg.onActivation.cleanup != "none") {
+    # All activation entries share one script: the subshell keeps `exit`, the
+    # EXIT trap and PATH from affecting the entries after this one.
     home.activation.termuxPackages = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+      (
+      if [ -n "''${DRY_RUN+set}" ]; then
+        echo "termux.packages: dry run; leaving Termux packages alone"
+        exit 0
+      fi
       termux_usr=${escapeShellArg usrPrefix}
       state_dir="''${XDG_STATE_HOME:-$HOME/.local/state}/${stateRel}"
       state_file="$state_dir/managed"
@@ -212,15 +219,16 @@ in
 
       list_installed() {
         if [ -x "$termux_usr/bin/dpkg-query" ]; then
-          "$termux_usr/bin/dpkg-query" -W -f ${dpkgQueryFmt} 2>/dev/null || true
+          "$termux_usr/bin/dpkg-query" -W -f ${dpkgQueryFmt}
         elif [ -x "$termux_usr/bin/dpkg" ]; then
-          "$termux_usr/bin/dpkg" --get-selections 2>/dev/null | awk '/\sinstall$/{print $1}' || true
+          "$termux_usr/bin/dpkg" --get-selections | awk '/\sinstall$/{print $1}'
         fi
       }
 
       mark_manual() {
         if [ -x "$termux_usr/bin/apt-mark" ] && [ "$#" -gt 0 ]; then
-          "$termux_usr/bin/apt-mark" manual "$@" >/dev/null 2>&1 || true
+          "$termux_usr/bin/apt-mark" manual "$@" >/dev/null ||
+            echo "termux.packages: could not mark as manually installed: $*" >&2
         fi
       }
 
@@ -242,7 +250,10 @@ in
       ${optionalString cfg.onActivation.snapshotBaseline ''
         if [ ! -f "$baseline_file" ]; then
           echo "termux.packages: writing first-run baseline of installed packages"
-          list_installed | sort -u > "$baseline_file"
+          # Only keep a complete list: it protects packages from cleanup.
+          list_installed > "$baseline_file.new"
+          sort -u "$baseline_file.new" -o "$baseline_file.new"
+          mv "$baseline_file.new" "$baseline_file"
         fi
         if [ -f "$baseline_file" ]; then
           sort -u "$baseline_file" "$protect" -o "$protect"
@@ -269,16 +280,22 @@ in
       ''}
 
       ${optionalString (cfg.onActivation.cleanup == "uninstall") ''
+        # Skip what is already gone. If uninstalling fails, activation stops
+        # before the new state is saved, so the next one tries again.
+        list_installed | sort -u > "$extras.installed"
+        comm -12 "$remove" "$extras.installed" > "$extras.remove"
+        mv "$extras.remove" "$remove"
+        rm "$extras.installed"
         if [ -s "$remove" ]; then
           echo "termux.packages: uninstalling removed managed packages..."
           # shellcheck disable=SC2046
-          termux_uninstall $(cat "$remove") || true
+          termux_uninstall $(cat "$remove")
           ${optionalString cfg.onActivation.autoremove ''
             echo "termux.packages: apt autoremove (unused automatic deps)..."
-            termux_autoremove || true
+            termux_autoremove
           ''}
         fi
-        skipped=$(comm -12 "$extras" "$protect" || true)
+        skipped=$(comm -12 "$extras" "$protect")
         if [ -n "$skipped" ]; then
           echo "termux.packages: not removing protected/bootstrap packages:" >&2
           printf '%s\n' "$skipped" >&2
@@ -287,7 +304,7 @@ in
 
       ${optionalString cfg.onActivation.update ''
         echo "termux.packages: pkg update..."
-        termux_update || true
+        termux_update || echo "termux.packages: pkg update failed (offline?); using the old package lists" >&2
       ''}
 
       if [ -s "$desired" ]; then
@@ -301,11 +318,12 @@ in
         ${optionalString cfg.onActivation.upgrade ''
           echo "termux.packages: upgrading listed packages..."
           # shellcheck disable=SC2046
-          termux_upgrade $(cat "$desired") || true
+          termux_upgrade $(cat "$desired")
         ''}
       fi
 
       cp "$desired" "$state_file"
+      )
     '';
   };
 }

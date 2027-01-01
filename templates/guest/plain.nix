@@ -1,5 +1,5 @@
 # The guest without sixos: no s6, no service manager. A login as root runs the
-# first-start setup and home-manager, then gives you a shell.
+# first-start setup, then home-manager runs as the guest user.
 #
 # Same `platform` / `extraPackages` / `options` / `user` contract as sixos.nix.
 # Branch on platform for packages; home-android / home-switch2 / home-prefix cover HM.
@@ -34,13 +34,13 @@ let
       };
   activateHome = pkgs.writeShellScript "activate-home-manager" ''
     set -eu
-    stamp=/var/lib/nix3a/home-manager-activated
-    if [ -e "$stamp" ]; then exit 0; fi
     export HOME=${home.config.home.homeDirectory}
+    stamp=$HOME/.local/state/nix3a/home-manager-activated
+    if [ -e "$stamp" ]; then exit 0; fi
     export USER=${home.config.home.username}
     export LOGNAME=$USER
     export TMPDIR=/tmp TEMP=/tmp TMP=/tmp
-    unset NIX_BUILD_TOP NIX_BUILD_TOP_ORIG || true
+    unset NIX_BUILD_TOP NIX_BUILD_TOP_ORIG
     ${home.activationPackage}/activate
     mkdir -p "$(dirname "$stamp")"
     touch "$stamp"
@@ -67,8 +67,9 @@ nix3a.lib.mkPlainGuest pkgs {
 
   extraPackages = extraPackages ++ commonPackages ++ platformPackages;
 
-  # Run once on first interactive login (plain guest has no s6 oneshots).
-  extraProfile = ''
+  # Runs as the guest user at each interactive login; the stamp file makes it
+  # activate once (the plain guest has no s6 oneshots).
+  extraProfileSetup = ''
     ${activateHome}
   '';
 }
