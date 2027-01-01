@@ -11,7 +11,10 @@ instructions of the listed syscalls with:
 
 The sites are found by the `mov x8, #<nr>` that loads the syscall number
 just before the `svc`, searched near the recorded offset.  Exact offsets
-shift when glibc is rebuilt, so they only seed the search.
+shift when glibc is rebuilt, so they only seed the search.  The `svc` can
+be several instructions after the `movz` (argument setup, stores, ...), so
+the search walks forward from the `movz` until the `svc`, stopping if `x8`
+is overwritten by another value first.
 
 Usage: nix-rootless-glibc.py <bundle-root>
 """
@@ -56,18 +59,46 @@ def find_files(root):
     return found
 
 
+SVC_WORD = int.from_bytes(SVC, "little")
+
+
+def writes_x8(word):
+    """True if this instruction overwrites x8 with a value other than a movz/movk part.
+
+    Covers wide moves (movz/movn/movk) and ORR (register `mov`) to x8.
+    """
+    if word & 0x1F != 8:
+        return False
+    if (word & 0x7F800000) in (0x52800000, 0x12800000, 0x72800000):
+        return True
+    # ORR Xd, XZR, Xm (`mov x8, xN`, 32-bit or 64-bit).
+    return (word & 0x7FE0FFE0) == 0x2A0003E0
+
+
 def find_svc(data, offset, nr, repl):
     """Find the `svc #0` (or its patch) after `mov x8, #nr` near `offset`."""
     movz = movz_x8(nr)
+    movz_word = int.from_bytes(movz, "little")
+    repl_word = int.from_bytes(repl, "little")
+    best = None
     start = max(0, offset - 16)
     end = min(len(data) - 4, offset + 16)
     for pos in range(start, end + 1, 4):
         if data[pos:pos + 4] != movz:
             continue
-        for delta in (4, 8, 12):
-            svc = pos + delta
-            if data[svc:svc + 4] in (SVC, repl):
-                return svc
+        if best is not None and abs(pos - offset) >= abs(best[0] - offset):
+            continue
+        # The svc follows in the same basic block, after argument setup.
+        limit = min(len(data) - 4, pos + 64)
+        for svc in range(pos + 4, limit + 1, 4):
+            word = int.from_bytes(data[svc:svc + 4], "little")
+            if word == SVC_WORD or word == repl_word:
+                best = (pos, svc)
+                break
+            if word != movz_word and writes_x8(word):
+                break
+    if best is not None:
+        return best[1]
     # Already patched (or the movz layout changed but the offset is exact).
     if data[offset:offset + 4] in (SVC, repl):
         return offset
